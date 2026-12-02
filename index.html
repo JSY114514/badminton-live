@@ -469,7 +469,7 @@ body.big .sec-h h2{text-shadow:0 0 18px rgba(228,199,132,.45)}
 /* ===== 只读端 / 控制端 ===== */
 .ro-card{display:none}
 body.ro .ro-card{display:block}
-body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fWhy{display:none}
+body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fWhy{display:none}
 body.ro #nav button[data-page="entry"]{display:none}
 body.ro #p-setup .sec-h .hint{display:none}
 body.ro #p-setup .sec-h h2{font-size:15px}
@@ -743,11 +743,22 @@ button:active,.btn:active{filter:brightness(.97)}
     </div>
   </div>
 
+  <div class="form" id="fAuto">
+    <h3>④ 自动同步到线上（可选）</h3>
+    <div class="sub">填一次 GitHub 令牌，之后每改一次成绩会自动写到仓库里的 data.json，所有链接最迟 15 秒内跟着变。令牌只存在这台电脑的浏览器里，不会出现在网页代码里。</div>
+    <input id="tokIn" type="password" placeholder="粘贴 github_pat_… 开头的令牌" style="width:100%;box-sizing:border-box;padding:10px 12px;margin-top:10px;border-radius:10px;border:1px solid #CBD5D0;font-size:13px;background:#fff">
+    <div class="row">
+      <button class="btn p" type="button" id="btnTok">保存并测试上传</button>
+      <button class="btn g" type="button" id="btnTokClear">清除令牌</button>
+    </div>
+    <div class="note" id="tokMsg">未开启：现在是手动「导出 data.json」再传到 GitHub 的方式。</div>
+  </div>
+
   <div class="form" id="fWhy">
-    <h3>④ 本页怎么“实时”</h3>
+    <h3>⑤ 本页怎么“实时”</h3>
     <div class="note">
       • 同一台电脑开两个窗口（记分台 + 投影/大屏），成绩一保存，另一个窗口秒级同步，不用刷新。<br>
-      • 手机看排名：打开“复制实时快照链接”得到的那条链接，刷新一次就是最新成绩。<br>
+      • 手机看排名：开「自动同步」后，任何链接打开都最迟 15 秒自动刷新到最新；没开就只是本机快照。<br>
       • 数据存在本机浏览器里，换电脑/换浏览器不会自动带过去，用“导出备份 → 导入备份”搬。
     </div>
   </div>
@@ -1124,6 +1135,7 @@ button:active,.btn:active{filter:brightness(.97)}
     state.ts = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
     if (bc && !silent) bc.postMessage({ type:'state', payload: state });
+    if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
     renderAll();
   }
   function adopt(s){
@@ -1214,7 +1226,7 @@ button:active,.btn:active{filter:brightness(.97)}
       rc.style.cssText = 'padding:16px 18px;margin-bottom:14px';
       var rh = el('div','', '暂无比赛数据');
       rh.style.cssText = 'font-weight:800;color:#5E6B67;margin-bottom:6px;font-size:14px';
-      var rp = el('div','', '记分台还没录入名单和成绩，录入后这里每 30 秒自动更新。');
+      var rp = el('div','', '记分台还没录入名单和成绩，录入后这里每 15 秒自动更新。');
       rp.style.cssText = 'font-size:12.5px;color:#6C7975;line-height:1.7';
       rc.append(rh,rp); host.append(rc);
     } else if (empty){
@@ -1748,6 +1760,62 @@ button:active,.btn:active{filter:brightness(.97)}
     if (liveTimer){ clearInterval(liveTimer); liveTimer = -1; }
   }
 
+  /* ---------- 自动同步到 GitHub（可选） ---------- */
+  var TOKKEY = 'shuttle32-token-v1';
+  var REPO = 'JSY114514/badminton-live';
+  var TOKEN = '';
+  try { TOKEN = localStorage.getItem(TOKKEY) || ''; } catch(e){}
+  var pushTimer = null;
+
+  function tokMsg(t){ var m = document.getElementById('tokMsg'); if (m) m.textContent = t; }
+  function ghHdr(){ return { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }; }
+  function toB64(s){
+    var u = new TextEncoder().encode(s), i, out = '';
+    for (i = 0; i < u.length; i += 1024) out += String.fromCharCode.apply(null, u.subarray(i, i + 1024));
+    return btoa(out);
+  }
+
+  function pushCloud(cb){
+    if (!TOKEN){ if (cb) cb(false, '未设置令牌'); return; }
+    var api = 'https://api.github.com/repos/' + REPO + '/contents/data.json';
+    fetch(api + '?ref=main', { headers: ghHdr() })
+      .then(function(r){ return r.ok ? r.json() : Promise.reject(new Error('读取失败 ' + r.status)); })
+      .then(function(j){
+        var payload = JSON.stringify({ names: state.names, res: state.res, ts: Date.now() });
+        return fetch(api, {
+          method: 'PUT',
+          headers: ghHdr(),
+          body: JSON.stringify({ message: 'sync ' + new Date().toLocaleString('zh-CN'), content: toB64(payload), sha: j.sha, branch: 'main' })
+        }).then(function(r){ return r.ok ? r.json() : Promise.reject(new Error('写入失败 ' + r.status)); });
+      })
+      .then(function(){ tokMsg('已同步 ' + new Date().toLocaleTimeString('zh-CN')); if (cb) cb(true, 'ok'); })
+      .catch(function(e){ tokMsg('同步失败：' + e.message + '（检查令牌是否是本仓库的 Contents 读写）'); if (cb) cb(false, e.message); });
+  }
+
+  function schedulePush(){
+    if (!TOKEN) return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(function(){ pushTimer = null; pushCloud(); }, 4000);
+  }
+
+  $('#btnTok').onclick = function(){
+    var v = ($('#tokIn').value || '').trim();
+    if (!v){ tokMsg('先把令牌粘进来'); return; }
+    TOKEN = v;
+    try { localStorage.setItem(TOKKEY, v); } catch(e){}
+    tokMsg('正在测试上传…');
+    pushCloud(function(ok, msg){
+      if (ok){ $('#tokIn').value = ''; toast('上传成功，自动同步已开启'); }
+      else toast('失败：' + msg);
+    });
+  };
+  $('#btnTokClear').onclick = function(){
+    TOKEN = ''; try { localStorage.removeItem(TOKKEY); } catch(e){}
+    tokMsg('已清除令牌，回到手动导出 data.json 的方式。');
+    toast('令牌已清除');
+  };
+  if (TOKEN) tokMsg('已开启自动同步：改一次成绩 4 秒后自动上传，所有链接 15 秒内跟着变。');
+
   $('#btnImport').onclick = function(){ applyBackup($('#backup').value.trim()); };
   $('#btnTake').onclick = function(){ applyBackup($('#roBackup').value.trim()); };
   $('#btnPush').onclick = function(){
@@ -1791,7 +1859,7 @@ button:active,.btn:active{filter:brightness(.97)}
     document.body.classList.add('ro');
     var bn = $('#vbanner'); bn.classList.add('on'); bn.style.display = 'flex';
     if (kind === 'live'){
-      bn.innerHTML = '<span>📡</span><span>只读端 · 线上数据每 30 秒自动刷新。成绩只在记分台那台设备录入，上传 data.json 后这里自动更新。</span>';
+      bn.innerHTML = '<span>📡</span><span>只读端 · 线上数据每 15 秒自动刷新。成绩只在记分台那台设备录入，上传 data.json 后这里自动更新。</span>';
       $('#liveTxt').textContent = '线上同步';
     } else {
       bn.innerHTML = '<span>🔒</span><span>只读端 · 这是实时快照，只能看不能改。要录成绩请用控制端（记分台那台电脑）。</span>';
@@ -1843,7 +1911,7 @@ button:active,.btn:active{filter:brightness(.97)}
       }
       state = { names: d.names || T.defaultNames(), res: d.res, ts: ts };
       renderAll();
-      if (!liveTimer) liveTimer = setInterval(pullLive, 30000);
+      if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
     }).catch(function(){ if (!liveTimer) liveTimer = setTimeout(pullLive, 15000); });
   }
 })();
@@ -1913,3 +1981,4 @@ button:active,.btn:active{filter:brightness(.97)}
 })();
 </script></body>
 </html>
+
