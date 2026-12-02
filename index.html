@@ -1631,6 +1631,7 @@ button:active,.btn:active{filter:brightness(.97)}
         inp.oninput = function(){
           state.names[id] = inp.value;
           try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+          if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
           renderStats(); renderRank(); renderGroups(); renderBracket(); renderList();
         };
         ng.append(inp);
