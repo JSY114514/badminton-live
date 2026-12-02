@@ -469,7 +469,7 @@ body.big .sec-h h2{text-shadow:0 0 18px rgba(228,199,132,.45)}
 /* ===== 只读端 / 控制端 ===== */
 .ro-card{display:none}
 body.ro .ro-card{display:block}
-body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fWhy{display:none}
+body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fWhy,body.ro #fAudit{display:none}
 body.ro #nav button[data-page="entry"]{display:none}
 body.ro #p-setup .sec-h .hint{display:none}
 body.ro #p-setup .sec-h h2{font-size:15px}
@@ -572,6 +572,19 @@ button:active,.btn:active{filter:brightness(.97)}
 }
 /* 导航吸顶跟随顶栏实际高度 */
 .nav{top:var(--navTop,76px)}
+
+/* 打印：只出当前页的表格，去特效 */
+@media print{
+  @page{margin:12mm}
+  body{background:#fff!important;color:#111!important}
+  #glow,.nind,.top,.vbanner,.nav,.toast,.champ,.stats,.onboard,#fBulk,#fNames,#fAuto,#fWhy{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .tw,.card,.form{box-shadow:none!important;background:#fff!important;border:1px solid #ddd!important}
+  th,td{border-bottom:1px solid #e2e2e2!important;padding:7px 8px!important;color:#111!important}
+  thead th{border-bottom:1.5px solid #999!important}
+  .page.on .sec-h h2{font-size:15pt}
+  .note{color:#555!important}
+}
 </style>
 </head>
 <body>
@@ -589,6 +602,7 @@ button:active,.btn:active{filter:brightness(.97)}
     <span class="chip">已完成 <b id="doneNum">0</b>/64 场</span>
     <span class="chip hide-sm">阶段：<b id="stageTxt">小组赛</b></span>
     <button class="tbtn" id="btnBig" type="button">投屏大字</button>
+    <button class="tbtn" id="btnPrint" type="button">打印</button>
   </div>
 </header>
 
@@ -766,6 +780,12 @@ button:active,.btn:active{filter:brightness(.97)}
       <button class="btn g" type="button" id="btnResetAll">全部重置</button>
       <button class="btn g" type="button" id="btnYield">交还控制权（本机转只读）</button>
     </div>
+  </div>
+
+  <div class="form" id="fAudit">
+    <h3>⑥ 数据自检</h3>
+    <div class="sub">每次录完自动检查一遍：比分合不合赛制、淘汰赛有没有在对手没定的情况下就录了。</div>
+    <div id="auditBox"></div>
   </div>
 
   <div class="form" id="fAuto">
@@ -1155,13 +1175,31 @@ button:active,.btn:active{filter:brightness(.97)}
 
   /* ---------- 存储与同步 ---------- */
   var bc = ('BroadcastChannel' in window) ? new BroadcastChannel('shuttle32-live') : null;
+  var undoStack = [], prevSnap = null, undoLock = false;
 
   function persist(silent){
+    var before = prevSnap;
     state.ts = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+    if (!undoLock && before && before !== JSON.stringify(state)){
+      undoStack.push(before);
+      if (undoStack.length > 20) undoStack.shift();
+    }
+    prevSnap = JSON.stringify(state);
     if (bc && !silent) bc.postMessage({ type:'state', payload: state });
     if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
     renderAll();
+  }
+  function doUndo(){
+    if (!undoStack.length){ toast('没有可撤销的操作'); return; }
+    undoLock = true;
+    state = JSON.parse(undoStack.pop());
+    if (!state.names) state.names = T.defaultNames();
+    persist(true);
+    undoLock = false;
+    prevSnap = JSON.stringify(state);
+    renderNames(); renderAll();
+    toast('已撤销一步' + (undoStack.length ? '（还可撤 ' + undoStack.length + ' 步）' : ''));
   }
   function adopt(s){
     if (!s || typeof s !== 'object' || !s.res) return;
@@ -1571,6 +1609,7 @@ button:active,.btn:active{filter:brightness(.97)}
     }
     p.append(games);
     p.append(el('div','hint2', def.bo===1 ? '只填一局比分，如 15:11' : '第二局打完已分胜负时，第三局留空'));
+    p.append(el('div','hint2','键盘：直接敲数字就落在第一格，Tab 换格，Enter 保存，Ctrl+Z 撤销上一步'));
 
     var err = el('div','err',''); p.append(err);
 
@@ -1669,6 +1708,8 @@ button:active,.btn:active{filter:brightness(.97)}
       var next = T.nextPending(state);
       cur = next ? next.def : null;
       renderList(); renderPanel();
+      var fi = document.querySelector('#panel .grow input');
+      if (fi) { try { fi.focus(); fi.select(); } catch(e){} }
     };
 
     var ffA = el('button','btn d','判 ' + (ss[0]?nm(ss[0]):'左方') + ' 弃权'); ffA.type='button';
@@ -1740,7 +1781,59 @@ button:active,.btn:active{filter:brightness(.97)}
   /* ---------- 全局渲染 ---------- */
   function renderAll(){
     renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel();
-    if ($('#p-setup').classList.contains('on')) renderNames();
+    if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); }
+  }
+
+  /* ---------- 数据自检 ---------- */
+  function auditIssues(){
+    var out = [], soft = 0;
+    Object.keys(state.res).forEach(function(id){
+      var def = T.defOf(id); if (!def) return;
+      var r = state.res[id]; if (!r || !r.g) return;
+      r.g.forEach(function(pair, i){
+        if (!pair) return;
+        var x = pair[0], y = pair[1];
+        if (x == null || y == null) return;
+        var hi = Math.max(x,y), lo = Math.min(x,y), bad = false;
+        if (def.stage === 'group'){
+          if (hi > 20 || (hi < 15 && hi !== 20) || (hi === 15 && lo === 14)) bad = true;
+        } else {
+          if (hi > 30 || (hi < 21 && hi !== 30) || (hi === 21 && lo === 20)) bad = true;
+        }
+        if (bad) out.push({ t: T.stageLabelOf(def) + ' 第' + (i+1) + '局 ' + x + ':' + y + ' 不合赛制', m: id });
+      });
+      if (!T.winnerOf(r, def)) out.push({ t: T.stageLabelOf(def) + ' 比分为平或局数不足，未分出胜负', m: id });
+    });
+    T.KO.forEach(function(k){
+      if (!state.res[k.id]) return;
+      var ss = T.koSides(k, state);
+      if (!ss[0] || !ss[1]) out.push({ t: T.stageLabelOf(k) + ' 已录成绩，但对手尚未产生', m: k.id });
+    });
+    T.KO.forEach(function(k){
+      if (k.stage !== 'r16') return;
+      var ss = T.koSides(k, state);
+      if (!ss[0] || !ss[1]) soft++;
+    });
+    return { hard: out, soft: soft };
+  }
+
+  function renderAudit(){
+    var box = $('#auditBox'); if (!box) return;
+    box.innerHTML = '';
+    var a = auditIssues();
+    if (!a.hard.length && !a.soft){
+      var ok = el('div', 'tips', '✓ 自检通过：所有已录比分都合乎赛制，淘汰赛对手也都已就位。');
+      box.append(ok); return;
+    }
+    a.hard.forEach(function(it){
+      var row = el('div', 'hint2');
+      row.textContent = '⚠ ' + it.t;
+      row.style.color = 'var(--warn, #e8b04b)';
+      box.append(row);
+    });
+    if (a.soft){
+      box.append(el('div', 'hint2', '· 还有 ' + a.soft + ' 场 16 强对手待小组赛打完（正常，出线后自动补齐）'));
+    }
   }
 
   /* ---------- 导航 ---------- */
@@ -1752,11 +1845,11 @@ button:active,.btn:active{filter:brightness(.97)}
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){
       b.setAttribute('aria-selected', b.getAttribute('data-page')===page ? 'true':'false');
     });
-    if (page === 'setup') renderNames();
+    if (page === 'setup') { renderNames(); renderAudit(); }
     window.scrollTo({ top:0, behavior:'smooth' });
   }
   document.querySelectorAll('#nav button').forEach(function(b){
-    b.addEventListener('click', function(){ go(b.getAttribute('data-page')); });
+    b.addEventListener('click', function(){ stopReel(); go(b.getAttribute('data-page')); });
   });
 
   /* ---------- 筛选 ---------- */
@@ -1927,10 +2020,60 @@ button:active,.btn:active{filter:brightness(.97)}
     toast('已交还控制权，本机转为只读');
     pullLive();
   };
+  /* ---------- 大屏轮播 ---------- */
+  var reelSeq = ['rank','bracket','queue'], reelIdx = -1, reelTimer = null;
+  function stopReel(){
+    if (reelTimer){ clearInterval(reelTimer); reelTimer = null; }
+  }
+  function startReel(){
+    stopReel();
+    reelIdx = 0;
+    go(reelSeq[0]);
+    reelTimer = setInterval(function(){
+      reelIdx = (reelIdx + 1) % reelSeq.length;
+      go(reelSeq[reelIdx]);
+    }, 20000);
+    toast('大屏轮播：排名 → 对阵 → 待打，每 20 秒切换');
+  }
+
   $('#btnBig').onclick = function(){
     document.body.classList.toggle('big');
-    toast(document.body.classList.contains('big') ? '投屏大字已开' : '已恢复正常字号');
+    var on = document.body.classList.contains('big');
+    if (on) startReel(); else stopReel();
+    toast(on ? '投屏大字已开，自动轮播中' : '已恢复正常字号');
   };
+
+  $('#btnPrint').onclick = function(){
+    stopReel();
+    window.print();
+  };
+
+  /* ---------- 键盘速录 ---------- */
+  document.addEventListener('keydown', function(e){
+    var tag = (e.target && e.target.tagName) || '';
+    if (e.ctrlKey && (e.key === 'z' || e.key === 'Z')){
+      var inNames = tag === 'INPUT' && document.getElementById('p-setup').classList.contains('on');
+      if (!inNames){ e.preventDefault(); doUndo(); return; }
+    }
+    var onEntry = document.getElementById('p-entry') && document.getElementById('p-entry').classList.contains('on');
+    if (!onEntry || VIEWER) return;
+    if (e.key === 'Enter'){
+      var sb = document.querySelector('#panel .btn.p');
+      if (sb){ e.preventDefault(); sb.click(); }
+      return;
+    }
+    if (e.key === 'Escape' && tag === 'INPUT'){ e.target.blur(); return; }
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var k = e.key;
+    if (k >= '0' && k <= '9'){
+      var first = document.querySelector('#panel .grow input');
+      if (first){
+        e.preventDefault();
+        first.focus();
+        first.value = first.value === '' ? k : (String(first.value) + k).slice(0, 2);
+      }
+    }
+  });
 
   /* ---------- 初始化 ---------- */
   /* ---------- 只读端 / 控制端 ---------- */
@@ -1988,8 +2131,11 @@ button:active,.btn:active{filter:brightness(.97)}
       if (saved){ var o = JSON.parse(saved); if (o && o.res){ state = o; if (!state.names) state.names = T.defaultNames(); hasLocal = true; } }
     } catch(e){}
     renderAll();
+    prevSnap = JSON.stringify(state);
     var v = /[#&]v=(\w+)/.exec(location.hash) || /[?&]v=(\w+)/.exec(q);
     if (v && ['rank','groups','bracket','queue','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
+    var mm = /[?&]m=([A-Za-z0-9\-]+)/.exec(q);
+    if (mm && T.defOf(mm[1])) { cur = T.defOf(mm[1]); renderList(); renderPanel(); }
     if (!hasLocal && /^http/.test(location.protocol)) pullLive();
   })();
 
@@ -2005,6 +2151,7 @@ button:active,.btn:active{filter:brightness(.97)}
       }
       state = { names: d.names || T.defaultNames(), res: d.res, ts: ts };
       liveStamp = ts || Date.now();
+      if (typeof prevSnap !== 'undefined') prevSnap = JSON.stringify(state);
       if (VIEWER) paintBanner();
       renderAll();
       if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
