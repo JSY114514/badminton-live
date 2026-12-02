@@ -332,7 +332,7 @@ tr.alive td:first-child{box-shadow:inset 3px 0 0 var(--emerald-3)}
 }
 .grow input:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px rgba(30,138,117,.18), inset 0 1px 2px rgba(4,28,24,.06)}
 .grow input:disabled{background:rgba(255,255,255,.42);color:#A8B8B2}
-.grow .dash{color:var(--faint)}
+.grow .dash{color:var(--faint);margin:0 3px}
 .hint2{font-size:11px;color:var(--muted);margin:-4px 0 13px;letter-spacing:.3px}
 .acts{display:grid;gap:9px}
 .btn{border:none;border-radius:11px;padding:11px 15px;font-size:13px;font-weight:700;cursor:pointer;transition:.16s;letter-spacing:.4px}
@@ -390,6 +390,37 @@ textarea:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px r
   box-shadow:0 18px 44px -18px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.28)
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ===== 现场增强：ETA / 点分器 / 选手路线 / 历史版本 ===== */
+.eta{font-size:10.5px;color:var(--faint);margin-top:4px;letter-spacing:.2px;font-variant-numeric:tabular-nums}
+.stepper{display:inline-flex;align-items:center;gap:4px;padding:2px;border-radius:10px}
+.sbtn{width:26px;height:30px;border-radius:9px;border:1px solid rgba(6,36,30,.14);
+  background:rgba(255,255,255,.86);color:var(--emerald);font-size:16px;font-weight:700;line-height:1;
+  cursor:pointer;padding:0;transition:.12s;box-shadow:inset 0 1px 0 #fff;user-select:none;-webkit-user-select:none}
+.sbtn:hover{background:#fff;border-color:var(--emerald-3)}
+.sbtn:active{transform:scale(.94);background:var(--emerald-soft)}
+.grow input{width:54px}
+.drawer{position:fixed;inset:0;z-index:70;display:none;background:rgba(6,30,26,.42);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.drawer.on{display:flex;align-items:center;justify-content:center;padding:20px}
+.dw-card{width:min(430px,100%);max-height:84vh;overflow:auto;border-radius:20px;padding:20px 20px 16px;
+  background:linear-gradient(160deg,#FBFDFB,#EEF5F1);border:1px solid rgba(255,255,255,.7);
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.55)}
+.dw-card h3{margin:0 0 2px;font-family:var(--serif);font-size:18px;color:var(--emerald)}
+.dw-sub{font-size:11px;color:var(--faint);margin-bottom:14px}
+.dw-list{display:grid;gap:8px}
+.dw-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;
+  background:rgba(255,255,255,.75);border:1px solid rgba(6,36,30,.08);font-size:12px}
+.dw-row .st{font-size:10.5px;color:var(--faint);min-width:52px}
+.dw-row .sc{font-weight:800;color:var(--emerald);font-variant-numeric:tabular-nums}
+.dw-row .res{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px}
+.dw-row .res.w{background:rgba(30,138,117,.14);color:#0E6353}
+.dw-row .res.l{background:rgba(154,91,74,.12);color:#9A5B4A}
+.histrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;
+  background:rgba(255,255,255,.6);border:1px solid rgba(6,36,30,.07);margin-bottom:7px;font-size:11.5px}
+.histrow .lt{font-weight:700;color:var(--emerald);font-variant-numeric:tabular-nums}
+.histrow .lsum{color:var(--faint);font-size:10.5px}
+.histrow .btn{margin-left:auto;padding:5px 10px;font-size:11px;border-radius:8px}
 
 /* ===== 响应式 ===== */
 @media (max-width:960px){
@@ -469,7 +500,7 @@ body.big .sec-h h2{text-shadow:0 0 18px rgba(228,199,132,.45)}
 /* ===== 只读端 / 控制端 ===== */
 .ro-card{display:none}
 body.ro .ro-card{display:block}
-body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fWhy,body.ro #fAudit{display:none}
+body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fWhy,body.ro #fAudit,body.ro #fHist{display:none}
 body.ro #nav button[data-page="entry"]{display:none}
 body.ro #p-setup .sec-h .hint{display:none}
 body.ro #p-setup .sec-h h2{font-size:15px}
@@ -526,9 +557,11 @@ button:active,.btn:active{filter:brightness(.97)}
   th,td{padding:9px 10px}
   .btn,.tbtn,.filt button{min-height:40px;font-size:13px}
   .filt button{min-height:32px;font-size:11.5px;padding:4px 11px}
-  .grow input{width:100%;max-width:78px;font-size:17px;padding:10px}
+  .grow input{width:56px;max-width:56px;font-size:17px;padding:9px 4px;text-align:center}
+  .sbtn{width:36px;height:40px;font-size:19px}
+  .grow{gap:3px}
   .entry{gap:12px}
-  .mlist2{max-height:56vh}
+  .mlist2{max-height:42vh}
   .mitem{padding:12px 12px}
   .mitem .idx{width:70px;flex:0 0 70px}
   .bracket{grid-template-columns:repeat(5,158px);gap:8px;overflow-x:auto;padding-bottom:10px;-webkit-overflow-scrolling:touch}
@@ -577,7 +610,7 @@ button:active,.btn:active{filter:brightness(.97)}
 @media print{
   @page{margin:12mm}
   body{background:#fff!important;color:#111!important}
-  #glow,.nind,.top,.vbanner,.nav,.toast,.champ,.stats,.onboard,#fBulk,#fNames,#fAuto,#fWhy{display:none!important}
+  #glow,.nind,.top,.vbanner,.nav,.toast,.champ,.stats,.onboard,#fBulk,#fNames,#fAuto,#fWhy,#drawer{display:none!important}
   .wrap{padding:0;max-width:none}
   .tw,.card,.form{box-shadow:none!important;background:#fff!important;border:1px solid #ddd!important}
   th,td{border-bottom:1px solid #e2e2e2!important;padding:7px 8px!important;color:#111!important}
@@ -630,6 +663,7 @@ button:active,.btn:active{filter:brightness(.97)}
     <div class="stat gold">
       <div class="k">剩余</div>
       <div class="v num"><span id="s2">64</span><small>场</small></div>
+      <div class="eta" id="etaTxt">—</div>
     </div>
     <div class="stat">
       <div class="k">参赛 / 出线</div>
@@ -773,6 +807,7 @@ button:active,.btn:active{filter:brightness(.97)}
       <button class="btn s" type="button" id="btnExport">导出备份</button>
       <button class="btn s" type="button" id="btnPush">导出 data.json</button>
       <button class="btn s" type="button" id="btnImport">导入备份</button>
+      <button class="btn s" type="button" id="btnPoster">生成分享图</button>
     </div>
     <textarea id="backup" style="min-height:110px;margin-top:10px" placeholder="导出后这里会出现备份内容；粘贴别人的备份后点“导入备份”即可恢复。"></textarea>
     <div class="row">
@@ -783,13 +818,19 @@ button:active,.btn:active{filter:brightness(.97)}
   </div>
 
   <div class="form" id="fAudit">
-    <h3>⑥ 数据自检</h3>
+    <h3>④ 数据自检</h3>
     <div class="sub">每次录完自动检查一遍：比分合不合赛制、淘汰赛有没有在对手没定的情况下就录了。</div>
     <div id="auditBox"></div>
   </div>
 
+  <div class="form" id="fHist">
+    <h3>⑤ 历史版本</h3>
+    <div class="sub">每次改动前自动留一份底（最多 24 份）。哪一步录错了、或者有人乱点，直接退回当时的状态。</div>
+    <div id="histBox"></div>
+  </div>
+
   <div class="form" id="fAuto">
-    <h3>④ 自动同步到线上（可选）</h3>
+    <h3>⑥ 自动同步到线上（可选）</h3>
     <div class="sub">填一次 GitHub 令牌，之后每改一次成绩会自动写到仓库里的 data.json，所有链接最迟 15 秒内跟着变。令牌只存在这台电脑的浏览器里，不会出现在网页代码里。</div>
     <input id="tokIn" type="password" placeholder="粘贴 github_pat_… 开头的令牌" style="width:100%;box-sizing:border-box;padding:10px 12px;margin-top:10px;border-radius:10px;border:1px solid #CBD5D0;font-size:13px;background:#fff">
     <div class="row">
@@ -800,7 +841,7 @@ button:active,.btn:active{filter:brightness(.97)}
   </div>
 
   <div class="form" id="fWhy">
-    <h3>⑤ 本页怎么“实时”</h3>
+    <h3>⑦ 本页怎么“实时”</h3>
     <div class="note">
       • 同一台电脑开两个窗口（记分台 + 投影/大屏），成绩一保存，另一个窗口秒级同步，不用刷新。<br>
       • 手机看排名：开「自动同步」后，任何链接打开都最迟 15 秒自动刷新到最新；没开就只是本机快照。<br>
@@ -826,6 +867,15 @@ button:active,.btn:active{filter:brightness(.97)}
 </main>
 
 <div class="toast" id="toast"></div>
+
+<div class="drawer" id="drawer">
+  <div class="dw-card">
+    <h3 id="dwName">选手</h3>
+    <div class="dw-sub" id="dwSub"></div>
+    <div class="dw-list" id="dwList"></div>
+    <div class="row"><button class="btn s" type="button" id="dwClose">关闭</button></div>
+  </div>
+</div>
 
 <!-- ===== 核心逻辑（无 DOM，可单独测试） ===== -->
 <script id="core">
@@ -1184,6 +1234,7 @@ button:active,.btn:active{filter:brightness(.97)}
     if (!undoLock && before && before !== JSON.stringify(state)){
       undoStack.push(before);
       if (undoStack.length > 20) undoStack.shift();
+      if (typeof saveHist === 'function') saveHist(before);
     }
     prevSnap = JSON.stringify(state);
     if (bc && !silent) bc.postMessage({ type:'state', payload: state });
@@ -1255,13 +1306,34 @@ button:active,.btn:active{filter:brightness(.97)}
 
   /* ---------- 渲染：概览 ---------- */
   function renderStats(){
-    var done = T.doneCount(state), total = 64;
-    $('#doneNum').textContent = done;
+    var done = T.doneCount(state), total = 64;    $('#doneNum').textContent = done;
     $('#s1').textContent = done;
     $('#s1bar').style.width = (done/total*100).toFixed(1)+'%';
     $('#s2').textContent = total - done;
     $('#s4').textContent = state.ts ? hhmm(state.ts) : '—';
     $('#stageTxt').textContent = T.stageName(state);
+
+    /* 进度预估：取最近 10 个完赛间隔的中位数当“每场耗时” */
+    var eta = $('#etaTxt');
+    if (eta){
+      var fin = state.fin || {}, tss = [];
+      for (var fk in fin) tss.push(fin[fk]);
+      tss.sort(function(a,b){ return a-b; });
+      var diffs = [];
+      for (var di=1; di<tss.length; di++){
+        var gap = (tss[di]-tss[di-1])/60000;
+        if (gap >= 2 && gap <= 45) diffs.push(gap);
+      }
+      diffs = diffs.slice(-10).sort(function(a,b){ return a-b; });
+      var pace = diffs.length ? diffs[Math.floor(diffs.length/2)] : 0;
+      var rem = total - done;
+      if (!done || !pace){ eta.textContent = '每场耗时待统计'; }
+      else {
+        var mins = Math.round(pace * rem);
+        var txt = mins < 60 ? (mins + ' 分钟') : (Math.floor(mins/60) + ' 小时' + (mins%60 ? ' ' + (mins%60) + ' 分' : ''));
+        eta.textContent = '每场约 ' + Math.round(pace) + ' 分 · 还需 ' + txt;
+      }
+    }
 
     var qual = 0;
     T.GROUPS.forEach(function(g){ if (T.isGroupDone(g, state)) qual += 2; });
@@ -1278,8 +1350,7 @@ button:active,.btn:active{filter:brightness(.97)}
 
   /* ---------- 渲染：排名 ---------- */
   function renderRank(){
-    var tb = $('#rankBody'); tb.innerHTML = '';
-    var rows = T.rankRows(state);
+    var tb = $('#rankBody'); tb.innerHTML = '';    var rows = T.rankRows(state);
     var host = $('#onboard');
     host.innerHTML = '';
 
@@ -1334,9 +1405,53 @@ button:active,.btn:active{filter:brightness(.97)}
       var td6 = el('td','n'); td6.textContent = (r.net>0?'+':'')+r.net;
 
       tr.append(td0,td1,td2,td3,td4,td5,td6);
+      tr.style.cursor = 'pointer';
+      tr.onclick = function(){ openPlayer(r.id); };
       tb.append(tr);
     });
   }
+
+  /* ---------- 选手路线 ---------- */
+  function playerMatches(pid){
+    var out = [];
+    T.GM.forEach(function(m){
+      if (m.a !== pid && m.b !== pid) return;
+      out.push({ def:m, hid:m.id, opp:m.a===pid?m.b:m.a, side:m.a===pid?'a':'b' });
+    });
+    T.KO.forEach(function(k){
+      var ss = T.koSides(k, state);
+      if (ss[0] !== pid && ss[1] !== pid) return;
+      out.push({ def:k, hid:k.id, opp:ss[0]===pid?ss[1]:ss[0], ss:ss, side:ss[0]===pid?'a':'b' });
+    });
+    return out;
+  }
+
+  function openPlayer(pid){
+    if (!pid) return;
+    var list = playerMatches(pid);
+    $('#dwName').textContent = nm(pid);
+    $('#dwSub').textContent = pid.charAt(0) + '组 ' + pid.charAt(1) + ' 号位 · 共 ' + list.length + ' 场';
+    var box = $('#dwList'); box.innerHTML = '';
+    list.forEach(function(it){
+      var row = el('div','dw-row');
+      row.append(el('span','st', T.stageLabelOf(it.def)));
+      var op = el('span','', nm(it.opp) || '待定');
+      row.append(op);
+      var r = state.res[it.hid];
+      if (r && T.isDone(state, it.hid)){
+        var w = T.winnerOf(r, it.def);
+        var win = w === it.side;
+        row.append(el('span','sc', scoreText(r, it.def)));
+        row.append(el('span','res '+(win?'w':'l'), win?'胜':'负'));
+      } else {
+        row.append(el('span','res l','待打'));
+      }
+      box.append(row);
+    });
+    $('#drawer').classList.add('on');
+  }
+  $('#dwClose').onclick = function(){ $('#drawer').classList.remove('on'); };
+  $('#drawer').onclick = function(e){ if (e.target === this) this.classList.remove('on'); };
 
   /* ---------- 渲染：小组 ---------- */
   function renderGroups(){
@@ -1593,7 +1708,24 @@ button:active,.btn:active{filter:brightness(.97)}
 
     var games = el('div','games');
     var rowsN = def.bo === 1 ? 1 : 3;
+    var scoreCap = def.stage === 'group' ? 20 : 30;
     var inputs = [];
+    function wrapNum(inp){
+      var sp = el('span','stepper');
+      var mn = el('button','sbtn','−'); mn.type='button';
+      var pl = el('button','sbtn','+'); pl.type='button';
+      function bump(delta){
+        if (inp.disabled) return;
+        var v = parseInt(inp.value, 10); if (isNaN(v)) v = 0;
+        v = Math.max(0, Math.min(scoreCap, v + delta));
+        inp.value = v;
+        try { inp.dispatchEvent(new Event('input', { bubbles:true })); } catch(e){}
+      }
+      mn.onclick = function(){ bump(-1); };
+      pl.onclick = function(){ bump(1); };
+      sp.append(mn, inp, pl);
+      return sp;
+    }
     for (var i=0;i<rowsN;i++){
       var grow = el('div','grow');
       grow.append(el('span','gl', '第'+(i+1)+'局'));
@@ -1603,7 +1735,7 @@ button:active,.btn:active{filter:brightness(.97)}
       a.value = (r && r.g && r.g[i] && r.g[i][0]!=null) ? r.g[i][0] : '';
       b.value = (r && r.g && r.g[i] && r.g[i][1]!=null) ? r.g[i][1] : '';
       if (done) { a.disabled = true; b.disabled = true; }
-      grow.append(a,d,b);
+      grow.append(wrapNum(a), d, wrapNum(b));
       games.append(grow);
       inputs.push([a,b]);
     }
@@ -1620,6 +1752,7 @@ button:active,.btn:active{filter:brightness(.97)}
       var undo = el('button','btn g','撤销本场成绩'); undo.type='button';
       undo.onclick = function(){
         delete state.res[def.id];
+        if (state.fin) delete state.fin[def.id];
         // 撤销后，依赖本场的下游比赛一并作废
         var killed = 0;
         T.KO.forEach(function(k){
@@ -1642,6 +1775,7 @@ button:active,.btn:active{filter:brightness(.97)}
           if (again) clean();
         })();
         persist(); cur = def;
+        if (state.fin){ for (var fid in state.fin){ if (!state.res[fid]) delete state.fin[fid]; } }
         renderList(); renderPanel();
         toast('已撤销' + (killed?('，连带 '+killed+' 场下游成绩'):''));
       };
@@ -1695,12 +1829,13 @@ button:active,.btn:active{filter:brightness(.97)}
       var g = [];
       for (var z=0;z<vals.length;z++){ if (vals[z]) g.push(vals[z]); }
       state.res[def.id] = { g:g, fo:null, done:true };
+      state.fin = state.fin || {}; state.fin[def.id] = Date.now();
       // 若本场结果使下游已填成绩失效，清掉
       var invalid = [];
       T.KO.forEach(function(k){
         if (k.src.some(function(s){ return s.type!=='slot' && s.v === def.id; })) invalid.push(k.id);
       });
-      invalid.forEach(function(id){ if (state.res[id]) delete state.res[id]; });
+      invalid.forEach(function(id){ if (state.res[id]) delete state.res[id]; if (state.fin) delete state.fin[id]; });
 
       persist();
       toast('已保存：' + nm(ss[0]) + ' ' + scoreText(state.res[def.id], def) + ' ' + nm(ss[1]));
@@ -1717,6 +1852,7 @@ button:active,.btn:active{filter:brightness(.97)}
       if (!ss[0]) return;
       var cap = def.stage==='group' ? 15 : 21;
       state.res[def.id] = { g:[[0,cap]], fo:'a', done:true };
+      state.fin = state.fin || {}; state.fin[def.id] = Date.now();
       persist(); toast('已判左方弃权，0:'+cap);
       var next = T.nextPending(state); cur = next ? next.def : null;
       renderList(); renderPanel();
@@ -1726,6 +1862,7 @@ button:active,.btn:active{filter:brightness(.97)}
       if (!ss[1]) return;
       var cap = def.stage==='group' ? 15 : 21;
       state.res[def.id] = { g:[[cap,0]], fo:'b', done:true };
+      state.fin = state.fin || {}; state.fin[def.id] = Date.now();
       persist(); toast('已判右方弃权，'+cap+':0');
       var next = T.nextPending(state); cur = next ? next.def : null;
       renderList(); renderPanel();
@@ -1781,7 +1918,7 @@ button:active,.btn:active{filter:brightness(.97)}
   /* ---------- 全局渲染 ---------- */
   function renderAll(){
     renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel();
-    if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); }
+    if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); renderHist(); }
   }
 
   /* ---------- 数据自检 ---------- */
@@ -1836,6 +1973,127 @@ button:active,.btn:active{filter:brightness(.97)}
     }
   }
 
+  /* ---------- 历史版本 ---------- */
+  var HKEY = 'shuttle32-hist-v1';
+  function readHist(){
+    try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch(e){ return []; }
+  }
+  function saveHist(preJson){
+    if (!preJson) return;
+    try {
+      var arr = readHist();
+      if (arr.length && Date.now() - arr[0].ts < 60000) return;
+      var pre = JSON.parse(preJson);
+      arr.unshift({ ts: Date.now(), done: T.doneCount(pre), data: pre });
+      if (arr.length > 24) arr = arr.slice(0, 24);
+      localStorage.setItem(HKEY, JSON.stringify(arr));
+    } catch(e){}
+  }
+  function renderHist(){
+    var box = $('#histBox'); if (!box) return;
+    box.innerHTML = '';
+    var arr = readHist();
+    if (!arr.length){
+      box.append(el('div','hint2','还没有历史版本，改动一次成绩后就会自动留底。'));
+      return;
+    }
+    arr.forEach(function(it){
+      var row = el('div','histrow');
+      row.append(el('span','lt', hhmm(it.ts)));
+      row.append(el('span','lsum', (it.done || 0) + ' 场已完成'));
+      var b = el('button','btn s','退回'); b.type='button';
+      b.onclick = function(){
+        state = JSON.parse(JSON.stringify(it.data));
+        if (!state.names) state.names = T.defaultNames();
+        persist(); renderNames(); renderHist();
+        toast('已退回到 ' + hhmm(it.ts) + ' 的状态');
+      };
+      row.append(b); box.append(row);
+    });
+  }
+
+  /* ---------- 分享图 ---------- */
+  function makePoster(){
+    var rows = T.rankRows(state).slice(0, 4);
+    var done = T.doneCount(state), champ = null;
+    var sm = T.stageMap(state);
+    for (var id in sm) if (sm[id] === 'FIRST') champ = id;
+    var cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1440;
+    var g = cv.getContext('2d');
+    var bg = g.createLinearGradient(0,0,1080,1440);
+    bg.addColorStop(0,'#0E4F42'); bg.addColorStop(.5,'#0A3C33'); bg.addColorStop(1,'#05201B');
+    g.fillStyle = bg; g.fillRect(0,0,1080,1440);
+    var rg = g.createRadialGradient(150,120,0,150,120,760);
+    rg.addColorStop(0,'rgba(228,199,132,.24)'); rg.addColorStop(1,'rgba(228,199,132,0)');
+    g.fillStyle = rg; g.fillRect(0,0,1080,1000);
+    g.strokeStyle = 'rgba(228,199,132,.34)'; g.lineWidth = 2.5; g.strokeRect(46,46,988,1348);
+
+    var F = '"Microsoft YaHei","PingFang SC",sans-serif';
+    g.fillStyle = '#D9CDAE'; g.font = '500 32px ' + F;
+    g.fillText('校园羽毛球 · 实时战报', 96, 158);
+    g.fillStyle = '#F8F2E2'; g.font = '800 74px ' + F;
+    g.fillText('32 人单打排名', 96, 262);
+    g.fillStyle = 'rgba(232,220,190,.55)'; g.font = '400 26px ' + F;
+    g.fillText('11.30 — 12.02 ｜ 64 场 ｜ 8 组小组赛 + 单败淘汰', 96, 312);
+
+    var y = 440;
+    if (champ){
+      g.fillStyle = '#E4C784'; g.font = '700 30px ' + F;
+      g.fillText('冠 军', 96, 400);
+      g.fillStyle = '#FFF7E2'; g.font = '800 92px ' + F;
+      g.fillText(nm(champ), 96, 508);
+      y = 620;
+    }
+    g.fillStyle = 'rgba(232,220,190,.5)'; g.font = '500 24px ' + F;
+    g.fillText('排 名 前 四', 96, y - 54);
+    rows.forEach(function(r, i){
+      g.strokeStyle = 'rgba(228,199,132,.18)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(96, y - 34); g.lineTo(984, y - 34); g.stroke();
+      g.fillStyle = i < 4 ? '#E4C784' : '#9FB4AC'; g.font = '700 44px ' + F;
+      g.fillText(String(i+1), 96, y);
+      g.fillStyle = '#F1EBDC'; g.font = '600 40px ' + F;
+      var nameTxt = nm(r.id) || '待定';
+      if (nameTxt.length > 8) nameTxt = nameTxt.slice(0, 8) + '…';
+      g.fillText(nameTxt, 164, y);
+      g.fillStyle = 'rgba(226,216,190,.62)'; g.font = '400 28px ' + F;
+      var lab = r.stageLab || '';
+      g.fillText(lab, 984 - g.measureText(lab).width, y - 2);
+      y += 96;
+    });
+
+    // 三项统计
+    var sy = Math.max(y + 70, 940);    var stats = [['已完赛', done + ' / 64'], ['剩余', (64 - done) + ' 场'], ['参赛', '32 人']];
+    stats.forEach(function(s, i){
+      var sx = 96 + i * 296;
+      g.fillStyle = 'rgba(232,220,190,.5)'; g.font = '400 24px ' + F;
+      g.fillText(s[0], sx, sy);
+      g.fillStyle = '#F3EDDF'; g.font = '700 40px ' + F;
+      g.fillText(s[1], sx, sy + 50);
+    });
+
+    // 进度条
+    var py = Math.min(1180, sy + 180);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(96, py, 888, 14);
+    g.fillStyle = '#E4C784'; g.fillRect(96, py, 888 * (done/64), 14);
+
+    g.fillStyle = 'rgba(226,216,190,.45)'; g.font = '400 22px ' + F;
+    g.fillText('本次更新 ' + (state.ts ? hhmm(state.ts) : '—') + ' ｜ jsy114514.github.io/badminton-live', 96, 1290);
+
+    cv.toBlob(function(blob){
+      if (!blob){ toast('生成失败，换个浏览器试试'); return; }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = '羽毛球战报.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 3000);
+      toast('分享图已下载');
+    }, 'image/png');
+  }
+  $('#btnPoster').onclick = function(){
+    if (!T.doneCount(state)){ toast('还没有成绩，先录一场'); return; }
+    makePoster();
+  };
+
   /* ---------- 导航 ---------- */
   function go(page){
     if (VIEWER && page === 'entry') page = 'rank';
@@ -1845,7 +2103,7 @@ button:active,.btn:active{filter:brightness(.97)}
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){
       b.setAttribute('aria-selected', b.getAttribute('data-page')===page ? 'true':'false');
     });
-    if (page === 'setup') { renderNames(); renderAudit(); }
+    if (page === 'setup') { renderNames(); renderAudit(); renderHist(); }
     window.scrollTo({ top:0, behavior:'smooth' });
   }
   document.querySelectorAll('#nav button').forEach(function(b){
@@ -2121,6 +2379,8 @@ button:active,.btn:active{filter:brightness(.97)}
           renderAll();
           var hs = /[#&]v=(\w+)/.exec(location.hash);
           go(hs && ['rank','groups','bracket','queue','setup'].indexOf(hs[1]) >= 0 ? hs[1] : 'rank');
+          var wq0 = /[?&]who=([A-H][1-4])/.exec(q);
+          if (wq0 && state.names[wq0[1]] !== undefined) openPlayer(wq0[1]);
           return;
         }
       } catch(e){}
@@ -2136,6 +2396,8 @@ button:active,.btn:active{filter:brightness(.97)}
     if (v && ['rank','groups','bracket','queue','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
     var mm = /[?&]m=([A-Za-z0-9\-]+)/.exec(q);
     if (mm && T.defOf(mm[1])) { cur = T.defOf(mm[1]); renderList(); renderPanel(); }
+    var wq = /[?&]who=([A-H][1-4])/.exec(q);
+    if (wq && state.names[wq[1]] !== undefined) openPlayer(wq[1]);
     if (!hasLocal && /^http/.test(location.protocol)) pullLive();
   })();
 
@@ -2224,5 +2486,6 @@ button:active,.btn:active{filter:brightness(.97)}
 })();
 </script></body>
 </html>
+
 
 
