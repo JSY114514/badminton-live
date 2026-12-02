@@ -1209,7 +1209,15 @@ button:active,.btn:active{filter:brightness(.97)}
     host.innerHTML = '';
 
     var empty = !Object.keys(state.res).length;
-    if (empty){
+    if (empty && VIEWER){
+      var rc = el('div','card');
+      rc.style.cssText = 'padding:16px 18px;margin-bottom:14px';
+      var rh = el('div','', '暂无比赛数据');
+      rh.style.cssText = 'font-weight:800;color:#5E6B67;margin-bottom:6px;font-size:14px';
+      var rp = el('div','', '记分台还没录入名单和成绩，录入后这里每 30 秒自动更新。');
+      rp.style.cssText = 'font-size:12.5px;color:#6C7975;line-height:1.7';
+      rc.append(rh,rp); host.append(rc);
+    } else if (empty){
       var card = el('div','card');
       card.style.cssText = 'padding:16px 18px;margin-bottom:14px;border-color:#E3D8BC;background:#FFFBEF';
       var h = el('div','', '还没有名单和成绩');
