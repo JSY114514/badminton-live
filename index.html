@@ -739,6 +739,7 @@ button:active,.btn:active{filter:brightness(.97)}
     <div class="row">
       <button class="btn g" type="button" id="btnReset">清空全部成绩（保留名单）</button>
       <button class="btn g" type="button" id="btnResetAll">全部重置</button>
+      <button class="btn g" type="button" id="btnYield">交还控制权（本机转只读）</button>
     </div>
   </div>
 
@@ -1758,6 +1759,17 @@ button:active,.btn:active{filter:brightness(.97)}
   $('#btnResetAll').onclick = function(){
     if (!confirm('名单和成绩都清空，回到初始状态？')) return;
     state = T.blank(); state.names = T.defaultNames(); persist(); renderNames(); renderAll(); toast('已全部重置');
+  };
+  $('#btnYield').onclick = function(){
+    if (!confirm('交还控制权？这台设备上的数据会被清掉，页面转为只读，之后只能看不能改。成绩和名单请先点“导出备份”留一份。')) return;
+    try { localStorage.removeItem(KEY); } catch(e){}
+    state = T.blank(); state.names = T.defaultNames();
+    liveTimer = 0;
+    setRO('live');
+    renderNames(); renderAll();
+    go('rank');
+    toast('已交还控制权，本机转为只读');
+    pullLive();
   };
   $('#btnBig').onclick = function(){
     document.body.classList.toggle('big');
