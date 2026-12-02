@@ -668,6 +668,32 @@ button:active,.btn:active{filter:brightness(.97)}
 .chatrow #chatName{flex:0 0 96px}
 .chatrow #chatMsg{flex:1;min-width:0}
 .chatstat{font-size:10.5px;color:#6C7975;margin-top:8px;letter-spacing:.3px}
+.cmeta .cdel{border:0;background:rgba(10,60,51,.13);color:#6C7975;font-size:10px;padding:1px 6px;border-radius:6px;cursor:pointer;margin-left:6px;font-family:inherit;letter-spacing:.2px}
+.cmeta .cdel:hover{background:rgba(196,64,64,.16);color:#A5382F}
+body.ro .modbox{display:none}
+.modbox{background:rgba(255,255,255,.07);border:1px solid rgba(228,199,132,.26);border-radius:14px;padding:2px 14px 12px;margin:0 0 12px}
+.modbox>summary{list-style:none;cursor:pointer;padding:12px 0;font-size:13px;font-weight:700;color:#E4C784;display:flex;align-items:center;gap:9px}
+.modbox>summary::-webkit-details-marker{display:none}
+.modbox>summary::after{content:'▾';margin-left:auto;font-size:11px;opacity:.7;transition:transform .2s}
+.modbox[open]>summary::after{transform:rotate(180deg)}
+.modbadge{font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:#9FB7AE;letter-spacing:.2px}
+.modbadge.on{background:rgba(86,196,150,.2);color:#7FE0B4}
+.modstat{font-size:10.5px;color:#9FB7AE;margin-left:auto}
+.modrow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:7px 0}
+.modsw{display:flex;flex:0 0 auto;align-items:center;gap:6px;font-size:11.5px;color:#CFE3DB;cursor:pointer;line-height:1.6}
+.modsw input{flex:0 0 14px;width:14px;min-width:0;height:14px;accent-color:#E4C784;margin:0;padding:0}
+.modlist,.modlog{display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto}
+.moditem{background:rgba(255,255,255,.07);border-radius:10px;padding:7px 9px;font-size:12px;color:#E8F1EE;display:flex;gap:8px;align-items:flex-start}
+.moditem .mn{color:#E4C784;font-size:10.5px;flex:0 0 auto;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.moditem .mm{flex:1;min-width:0;word-break:break-word;line-height:1.55;font-size:12px}
+.moditem .why{color:#9FB7AE;font-size:10.5px}
+.moditem button{flex:0 0 auto;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:10.5px;padding:3px 8px;border-radius:7px;cursor:pointer;font-family:inherit}
+.moditem button.no{background:rgba(214,92,92,.32)}
+.modsub{font-size:10.5px;color:#9FB7AE;margin:9px 0 5px;letter-spacing:.2px}
+.modrow input:not([type=checkbox]){flex:1;min-width:120px;border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:7px 10px;font-size:11.5px;background:rgba(255,255,255,.09);color:#EAF3F0;font-family:inherit}
+.modrow input:focus{outline:none;border-color:rgba(228,199,132,.6)}
+.modrow .btn{flex:0 0 auto;padding:6px 12px;font-size:11.5px}
+.modempty{font-size:11px;color:#8FA79F;padding:4px 2px}
 /* 打印：只出当前页的表格，去特效 */
 @media print{
   @page{margin:12mm}
@@ -835,10 +861,35 @@ body.big .sexbar button small{font-size:11px}
 <section class="page" id="p-chat">
   <div class="sec-h">
     <h2>赛场讨论</h2>
-    <span class="hint">谁都能发言，昵称自取 · 违规词自动拦截 · 消息约保留 12 小时</span>
+    <span class="hint" id="chatHint">发言先到记分台，老师放行后才显示 · 消息约保留 12 小时</span>
   </div>
+
+  <details class="modbox" id="modBox">
+    <summary>审核台（老师）<span class="modbadge" id="modBadge">网关未开</span></summary>
+    <div class="modwrap">
+      <div class="modrow">
+        <label class="modsw"><input type="checkbox" id="modOn"> 本机开启审核网关</label>
+        <label class="modsw"><input type="checkbox" id="modManual"> 每条都要人工确认</label>
+        <span class="modstat" id="modStat">—</span>
+      </div>
+      <div class="modsub" id="modPendTitle">待审队列</div>
+      <div class="modlist" id="modPending"></div>
+      <div class="modsub">拦截记录（最近 20 条）</div>
+      <div class="modlog" id="modLog"></div>
+      <div class="modrow">
+        <input id="modWords" placeholder="额外屏蔽词，用逗号分开" autocomplete="off">
+        <button class="btn" type="button" id="modSave">保存词表</button>
+      </div>
+      <div class="modrow">
+        <input id="modTok" placeholder="私有频道令牌（可选）" autocomplete="off">
+        <button class="btn" type="button" id="modTokSave">保存</button>
+      </div>
+      <p class="note ond" style="margin:9px 2px 0;line-height:1.7">网关只在本页开着时工作，关掉页面讨论就停在那里不显示新消息；网关开启前的旧消息不补审。</p>
+    </div>
+  </details>
+
   <div class="chatwrap">
-    <div class="chatlist" id="chatList"><div class="chatem" id="chatEmpty">还没人说话，来抢个第一句。</div></div>
+    <div class="chatlist" id="chatList"><div class="chatem" id="chatEmpty">还没有通过审核的发言。</div></div>
     <div class="chatrow">
       <input id="chatName" maxlength="8" placeholder="昵称（选填）" autocomplete="off">
       <input id="chatMsg" maxlength="60" placeholder="给场上的同学喊两句…" autocomplete="off">
@@ -3397,132 +3448,461 @@ body.big .sexbar button small{font-size:11px}
 })();
 </script>
 <script>
-/* ===== 赛场讨论：匿名频道 + 违规词拦截 ===== */
+/* ===== 赛场讨论：收件箱 → 记分台审核 → 播出频道 ===== */
 (function(){
-  var TOPIC = 'bmx7c1e4a9d2f6b8350';
-  var URL = 'https://ntfy.sh/' + TOPIC;
-  var BAD = [
-    /(傻逼|煞笔|cnm|nmsl|操你|草泥马|去死|贱人|婊子|杂种|废物|滚出去)/i,
-    /(约炮|裸聊|一夜情|成人片|黄片|色情|招嫖|嫖娼)/,
-    /(赌球|博彩|棋牌|网赚|刷单|返利|兼职日结|代考|代写|代做|套现|高利贷)/,
-    /(加(我|微信|vx|薇)|扫(码|二维码)|进群|群号|私聊)/i,
-    /(http|https|www\.|\.com|\.cn|\.net|\.xyz)/i,
-    /(反动|颠覆|游行|示威|静坐|抗议|暴乱|分裂)/,
-    /(9{5,}|1{6,}|\d{8,})/
-  ];
+  var IN  = 'https://ntfy.sh/bmxin7f2a9c4e61d8735b';
+  var OUT = 'https://ntfy.sh/bmxoutc3e8a17b52f064d9';
+
   var list = document.getElementById('chatList');
   if (!list) return;
-  var empty = document.getElementById('chatEmpty');
   var nameIn = document.getElementById('chatName');
-  var msgIn = document.getElementById('chatMsg');
-  var sendB = document.getElementById('chatSend');
-  var stat = document.getElementById('chatStat');
-  var lastTime = 0, myIds = {}, seen = {}, nCount = 0, busy = false, polling = false;
-  try { nameIn.value = localStorage.getItem('shuttle32-chat-name') || ''; } catch(e){}
+  var msgIn  = document.getElementById('chatMsg');
+  var sendB  = document.getElementById('chatSend');
+  var stat   = document.getElementById('chatStat');
+  var hint   = document.getElementById('chatHint');
 
-  function note(t){ if (stat) stat.textContent = t; }
-  function blocked(s){
-    var t = String(s || '')
+  var IS_RO = document.body.classList.contains('ro') ||
+              /[?&]d=/.test(location.search) || /[?&]ro=1/.test(location.search);
+  if (IS_RO) document.body.classList.add('ro');
+
+  /* ---------- 存储 ---------- */
+  function ls(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
+  function ss(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+
+  /* ---------- 词库 ---------- */
+  var BAD = [
+    /(傻逼|煞笔|cnmb|nmsl|操你|草泥马|去死|贱人|婊子|杂种|废物点心|滚出去)/i,
+    /(约炮|裸聊|一夜情|成人片|黄片|色情|招嫖|嫖娼|开房)/,
+    /(赌球|博彩|棋牌|网赚|刷单|返利|兼职日结|代考|代写|代做|套现|高利贷)/,
+    /(加(我|微信|vx|薇)|扫(码|二维码)|进群|群号|私聊|加个好友)/i,
+    /(http|https|www\.|\.com|\.cn|\.net|\.xyz|\.top)/i,
+    /(9{5,}|1{6,}|\d{8,})/,
+    /(台独|港独|疆独|藏独)/
+  ];
+  function norm(s){
+    return String(s || '')
       .replace(/[\uFF01-\uFF5E]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 65248); })
       .replace(/[０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 65248); })
-      .replace(/[\s\u200B-\u200D\uFEFF\u00A0\-—]/g, '').toLowerCase();
-    for (var i=0;i<BAD.length;i++){ if (BAD[i].test(t)) return true; }
+      .replace(/[\s\u200B-\u200D\uFEFF\u00A0\-—_·*]/g, '')
+      .toLowerCase();
+  }
+  function words(){
+    var raw = ls('shuttle32-chat-words', '');
+    if (!raw) return [];
+    return raw.split(/[,，、\s]+/).map(norm).filter(function(w){ return w.length > 0; });
+  }
+  function blocked(s){
+    var small = norm(s), rawS = String(s || '').toLowerCase();
+    for (var i = 0; i < BAD.length; i++){ if (BAD[i].test(small) || BAD[i].test(rawS)) return true; }
+    var ex = words();
+    for (var j = 0; j < ex.length; j++){ if (small.indexOf(ex[j]) >= 0) return true; }
     return false;
   }
+
   function hhmm(ts){
-    var d = new Date((ts || 0) * 1000);
-    var h = d.getHours(), m = d.getMinutes();
-    return (h<10?'0':'') + h + ':' + (m<10?'0':'') + m;
+    var d = new Date((ts || 0) * 1000), h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
   }
-  function add(o){
-    if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
-    var wrap = document.createElement('div');
-    wrap.className = 'cmsg' + (o.me ? ' me' : '');
-    var meta = document.createElement('div');
-    meta.className = 'cmeta';
-    meta.textContent = o.n + ' · ' + hhmm(o.time);
-    var bub = document.createElement('div');
-    bub.className = 'cbub';
-    bub.textContent = o.m;
-    wrap.append(meta, bub);
-    list.append(wrap);
-    nCount++;
-    while (list.children.length > 90) list.removeChild(list.firstChild);
+  function note(t){ if (stat) stat.textContent = t; }
+  function nowSec(){ return Math.floor(Date.now() / 1000); }
+  function mid(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /* ---------- 发布 ---------- */
+  function publish(url, obj, withTok, cb){
+    var h = { 'Content-Type': 'text/plain' };
+    if (withTok){
+      var tk = ls('shuttle32-chat-tok', '');
+      if (tk) h['Authorization'] = 'Bearer ' + tk;
+    }
+    var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 12000);
+    fetch(url, { method: 'POST', headers: h, body: JSON.stringify(obj), signal: ctl.signal })
+      .then(function(r){
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json().catch(function(){ return {}; });
+      })
+      .then(function(d){ clearTimeout(tid); cb && cb(null, d || {}); })
+      .catch(function(e){ clearTimeout(tid); cb && cb(e); });
+  }
+
+  /* ---------- 播出频道（所有人读） ---------- */
+  var store = {}, order = [], outSeen = {}, outLast = 0, outBusy = false, outFail = 0;
+  var myIds = {};
+  try { myIds = JSON.parse(ls('shuttle32-chat-mine', '{}')) || {}; } catch(e){ myIds = {}; }
+
+  function render(){
+    var frag = document.createDocumentFragment(), shown = 0;
+    for (var i = 0; i < order.length; i++){
+      var id = order[i], o = store[id];
+      if (!o || o.hidden) continue;
+      shown++;
+      var wrap = document.createElement('div');
+      wrap.className = 'cmsg' + (o.mine ? ' me' : '');
+      var meta = document.createElement('div');
+      meta.className = 'cmeta';
+      var nmSpan = document.createElement('span');
+      nmSpan.textContent = o.n + ' · ' + hhmm(o.t);
+      meta.append(nmSpan);
+      if (!IS_RO){
+        var b = document.createElement('button');
+        b.className = 'cdel'; b.type = 'button'; b.textContent = '删除';
+        (function(x){
+          b.onclick = function(){
+            if (!window.confirm('删掉这条？所有人都会看到它消失。')) return;
+            del([x]);
+          };
+        })(id);
+        meta.append(b);
+      }
+      var bub = document.createElement('div');
+      bub.className = 'cbub';
+      bub.textContent = o.m;
+      wrap.append(meta, bub);
+      frag.append(wrap);
+    }
+    if (!shown){
+      var em = document.createElement('div');
+      em.className = 'chatem'; em.id = 'chatEmpty';
+      em.textContent = IS_RO ? '还没有通过审核的发言。' : '还没有通过审核的发言，等同学开口。';
+      frag.append(em);
+    }
+    list.innerHTML = '';
+    list.append(frag);
     list.scrollTop = list.scrollHeight;
   }
-  function poll(){
-    if (polling) return;
-    polling = true;
-    var since = lastTime ? String(lastTime) : 'all';
-    var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 10000);
-    fetch(URL + '/json?poll=1&since=' + since, { cache: 'no-store', signal: ctl.signal })
+
+  function status(){
+    var c = 0;
+    for (var i = 0; i < order.length; i++){ if (store[order[i]] && !store[order[i]].hidden) c++; }
+    var pre = gate ? '审核网关在线' : (IS_RO ? '观战中' : '网关未开');
+    note(pre + ' · ' + (c ? '已放行 ' + c + ' 条' : '还没有通过审核的发言'));
+  }
+
+  function take(obj){
+    var id = obj.id || '';
+    if (!id || store[id]) return 0;
+    store[id] = { n: String(obj.n || '匿名观众').slice(0, 8), m: String(obj.m || '').slice(0, 60), t: +(obj.t || 0), mine: !!myIds[id] };
+    if (!store[id].m) { delete store[id]; return 0; }
+    order.push(id);
+    while (order.length > 120){ delete store[order.shift()]; }
+    return 1;
+  }
+
+  function hide(ids){
+    var hit = 0;
+    ids.forEach(function(x){ if (store[x]) { store[x].hidden = 1; hit++; } });
+    if (hit) render();
+  }
+
+  function pollOut(){
+    if (outBusy) return;
+    outBusy = true;
+    var since = outLast ? String(outLast) : 'all';
+    var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 14000);
+    fetch(OUT + '/json?poll=1&since=' + since, { cache: 'no-store', signal: ctl.signal })
       .then(function(r){ if (!r.ok) throw new Error('bad'); return r.text(); })
       .then(function(txt){
-        var lines = (txt || '').split('\n'), got = 0;
-        lines.forEach(function(line){
+        var got = 0;
+        (txt || '').split('\n').forEach(function(line){
           if (!line) return;
-          var o;
-          try { o = JSON.parse(line); } catch(e){ return; }
-          if (!o || !o.id || seen[o.id]) return;
-          seen[o.id] = 1;
-          if (o.time && o.time > lastTime) lastTime = o.time;
-          var nm = '匿名观众', m = String(o.message || '');
-          try {
-            var j = JSON.parse(m);
-            if (j && typeof j.m === 'string'){
-              nm = String(j.n || '匿名观众').slice(0, 8);
-              m = String(j.m);
-            }
-          } catch(e){}
-          if (!m.trim() || blocked(m) || blocked(nm)) return;
-          m = m.slice(0, 60);
-          add({ n: nm, m: m, time: o.time, me: !!myIds[o.id] });
-          got++;
+          var o; try { o = JSON.parse(line); } catch(e){ return; }
+          if (!o || !o.id) return;
+          if (o.event && o.event !== 'message') return;
+          if (outSeen[o.id]) return;
+          outSeen[o.id] = 1;
+          if (o.time > outLast) outLast = o.time;
+          var j; try { j = JSON.parse(o.message); } catch(e){ return; }
+          if (!j || typeof j !== 'object') return;
+          if (j.k === 'del' && j.ids && j.ids.length){ hide(j.ids.map(String)); return; }
+          if (j.k !== 'm') return;
+          got += take({ id: String(j.id || o.id), n: j.n, m: j.m, t: j.t || o.time });
         });
-        note(got ? ('已连接 · 共 ' + nCount + ' 条') : (nCount ? ('已连接 · 共 ' + nCount + ' 条，暂无新消息') : '已连接 · 还没有人发言'));
+        if (got) render();
+        outFail = 0;
+        status();
       })
-      .catch(function(){ note('讨论区连不上，20 秒后自动重试'); })
-      .then(function(){ clearTimeout(tid); polling = false; });
+      .catch(function(){
+        outFail++;
+        note('讨论区连接不稳，' + (outFail > 2 ? '60 秒后重试' : '稍后自动重试'));
+      })
+      .then(function(){ clearTimeout(tid); outBusy = false; });
   }
+
+  function del(ids){
+    var clean = ids.filter(function(x){ return !!x; });
+    if (!clean.length) return;
+    hide(clean);
+    publish(OUT, { k: 'del', ids: clean, t: nowSec() }, gate, function(err){
+      if (err) note('删除已在本机生效，联网后会自动补发');
+      else note('已删除');
+    });
+  }
+
+  /* ---------- 收件箱 + 审核网关（仅记分台） ---------- */
+  var gate = !IS_RO && ls('shuttle32-chat-gate', '1') !== '0';
+  var manual = ls('shuttle32-chat-manual', '0') === '1';
+  var inSeen = {}, inLast = 0, inBusy = false, inFail = 0;
+  var pend = [], logs = [];
+  try { pend = JSON.parse(ls('shuttle32-chat-pend', '[]')) || []; } catch(e){ pend = []; }
+  try { logs = JSON.parse(ls('shuttle32-chat-logs', '[]')) || []; } catch(e){ logs = []; }
+  var audited = {};
+  try { audited = JSON.parse(ls('shuttle32-chat-audited', '{}')) || {}; } catch(e){ audited = {}; }
+  var lastByNick = {};
+
+  function saveAudited(){
+    var ks = Object.keys(audited);
+    if (ks.length > 300){
+      var keep = {};
+      ks.slice(ks.length - 300).forEach(function(k){ keep[k] = 1; });
+      audited = keep;
+    }
+    ss('shuttle32-chat-audited', JSON.stringify(audited));
+  }
+
+  var modBox = document.getElementById('modBox');
+  var modBadge = document.getElementById('modBadge');
+  var modOn = document.getElementById('modOn');
+  var modManual = document.getElementById('modManual');
+  var modStat = document.getElementById('modStat');
+  var modPending = document.getElementById('modPending');
+  var modPendTitle = document.getElementById('modPendTitle');
+  var modLog = document.getElementById('modLog');
+  var modWords = document.getElementById('modWords');
+  var modSave = document.getElementById('modSave');
+  var modTok = document.getElementById('modTok');
+  var modTokSave = document.getElementById('modTokSave');
+
+  function savePend(){ ss('shuttle32-chat-pend', JSON.stringify(pend.slice(-40))); }
+  function saveLogs(){ ss('shuttle32-chat-logs', JSON.stringify(logs.slice(-20))); }
+
+  function check(nm, m, ts){
+    if (!m) return { ok: false, why: '空消息' };
+    if (Array.from(m).length > 60) return { ok: false, why: '超过 60 字' };
+    if (blocked(nm) || blocked(m)) return { ok: false, why: '命中屏蔽词' };
+    var k = nm + '|' + norm(m);
+    var lastT = lastByNick[k] || 0;
+    if (ts && lastT && Math.abs(ts - lastT) < 20) return { ok: false, why: '重复刷屏' };
+    var ownT = lastByNick['@' + nm] || 0;
+    if (ts && ownT && Math.abs(ts - ownT) < 8) return { ok: false, why: '发得太快' };
+    lastByNick[k] = ts || nowSec();
+    lastByNick['@' + nm] = ts || nowSec();
+    return { ok: true, why: '' };
+  }
+
+  function approve(p){
+    take({ id: p.id, n: p.n, m: p.m, t: p.t || nowSec() });
+    render();
+    status();
+    publish(OUT, { k: 'm', id: p.id, n: p.n, m: p.m, t: p.t || nowSec() }, true, function(err){
+      if (err) note('放行失败，检查网络后重试');
+      else note('已放行');
+    });
+    pend = pend.filter(function(x){ return x.id !== p.id; });
+    savePend();
+  }
+
+  function reject(p, why){
+    logs.push({ n: p.n, m: p.m, why: why || '人工拦截', t: nowSec() });
+    saveLogs();
+    pend = pend.filter(function(x){ return x.id !== p.id; });
+    savePend();
+    paintMod();
+  }
+
+  function paintMod(){
+    if (!modBox) return;
+    if (modBadge){
+      modBadge.textContent = gate ? '网关在线' : '网关未开';
+      modBadge.className = 'modbadge' + (gate ? ' on' : '');
+    }
+    if (modOn) modOn.checked = !!gate;
+    if (modManual) modManual.checked = !!manual;
+    if (modStat) modStat.textContent = '待审 ' + pend.length + ' · 拦截 ' + logs.length;
+    if (modPendTitle) modPendTitle.textContent = '待审队列（' + pend.length + ' 条）';
+    if (modPending){
+      modPending.innerHTML = '';
+      if (!pend.length){
+        var d = document.createElement('div');
+        d.className = 'modempty';
+        d.textContent = gate ? '暂无待审消息' : '网关未开，收件箱不会有人审';
+        modPending.append(d);
+      } else {
+        pend.slice().reverse().forEach(function(p){
+          var it = document.createElement('div');
+          it.className = 'moditem';
+          var nm = document.createElement('span');
+          nm.className = 'mn'; nm.textContent = p.n;
+          var mm = document.createElement('span');
+          mm.className = 'mm'; mm.textContent = p.m;
+          var ok = document.createElement('button');
+          ok.type = 'button'; ok.textContent = '放行';
+          ok.onclick = function(){ approve(p); paintMod(); };
+          var no = document.createElement('button');
+          no.type = 'button'; no.className = 'no'; no.textContent = '拦截';
+          no.onclick = function(){ reject(p, '人工拦截'); };
+          it.append(nm, mm, ok, no);
+          modPending.append(it);
+        });
+      }
+    }
+    if (modLog){
+      modLog.innerHTML = '';
+      if (!logs.length){
+        var e = document.createElement('div');
+        e.className = 'modempty'; e.textContent = '没有被拦下的消息';
+        modLog.append(e);
+      } else {
+        logs.slice().reverse().forEach(function(g){
+          var it = document.createElement('div');
+          it.className = 'moditem';
+          var nm = document.createElement('span');
+          nm.className = 'mn'; nm.textContent = g.n;
+          var mm = document.createElement('span');
+          mm.className = 'mm';
+          var txt = document.createElement('span');
+          txt.textContent = g.m + ' ';
+          var why = document.createElement('span');
+          why.className = 'why'; why.textContent = '· ' + g.why;
+          mm.append(txt, why);
+          it.append(nm, mm);
+          modLog.append(it);
+        });
+      }
+    }
+  }
+
+  function pollIn(){
+    if (!gate || inBusy) return;
+    inBusy = true;
+    var since = inLast ? String(inLast) : String(nowSec() - 1800);
+    var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 14000);
+    fetch(IN + '/json?poll=1&since=' + since, { cache: 'no-store', signal: ctl.signal })
+      .then(function(r){ if (!r.ok) throw new Error('bad'); return r.text(); })
+      .then(function(txt){
+        var ch = 0;
+        (txt || '').split('\n').forEach(function(line){
+          if (!line) return;
+          var o; try { o = JSON.parse(line); } catch(e){ return; }
+          if (!o || !o.id) return;
+          if (o.event && o.event !== 'message') return;
+          if (inSeen[o.id]) return;
+          inSeen[o.id] = 1;
+          if (o.time > inLast) inLast = o.time;
+          if (audited[o.id]) return;
+          audited[o.id] = 1;
+          saveAudited();
+          var j = null;
+          try { j = JSON.parse(o.message); } catch(e){ j = null; }
+          var nm = String((j && j.n) || '匿名观众').slice(0, 8).trim() || '匿名观众';
+          var m = String((j && j.m) || (j ? '' : o.message) || '').trim().slice(0, 60);
+          if (!m) return;
+          var ver = check(nm, m, o.time);
+          if (!ver.ok){ logs.push({ n: nm, m: m, why: ver.why, t: o.time || nowSec() }); saveLogs(); ch++; return; }
+          if (manual){ pend.push({ id: o.id, n: nm, m: m, t: o.time || nowSec() }); savePend(); ch++; return; }
+          approve({ id: o.id, n: nm, m: m, t: o.time || nowSec() });
+          ch++;
+        });
+        inFail = 0;
+        if (ch) paintMod();
+        status();
+      })
+      .catch(function(){ inFail++; })
+      .then(function(){ clearTimeout(tid); inBusy = false; });
+  }
+
+  /* ---------- 发送 ---------- */
+  var busy = false;
   function send(){
     if (busy) return;
-    var nm = (nameIn.value || '').trim().slice(0, 8) || '匿名观众';
-    var typedName = !!(nameIn.value || '').trim();
+    var typed = (nameIn.value || '').trim();
+    var nm = typed.slice(0, 8) || '匿名观众';
     var m = (msgIn.value || '').trim();
     if (!m){ note('先写两句再发'); return; }
     if (Array.from(m).length > 60){ note('最多 60 个字'); return; }
     if (blocked(nm) || blocked(m)){ note('这句里有不适合现场的内容，换个说法'); return; }
-    var last = 0;
-    try { last = +(localStorage.getItem('shuttle32-chat-last') || 0); } catch(e){}
-    if (Date.now() - last < 15000){ note('慢一点，15 秒后再发'); return; }
+    var last = +(ls('shuttle32-chat-last', '0') || 0);
+    if (Date.now() - last < 12000){ note('慢一点，12 秒后再发'); return; }
+
     busy = true; sendB.disabled = true;
-    var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 10000);
-    fetch(URL, { method:'POST', headers:{ 'Content-Type':'text/plain' }, body: JSON.stringify({ n: nm, m: m }), signal: ctl.signal })
-      .then(function(r){ if (!r.ok) throw new Error('bad'); return r.json().catch(function(){ return {}; }); })
-      .then(function(d){
-        if (d && d.id) myIds[d.id] = 1;
-        try {
-          localStorage.setItem('shuttle32-chat-last', String(Date.now()));
-          if (typedName) localStorage.setItem('shuttle32-chat-name', nm);
-          else localStorage.removeItem('shuttle32-chat-name');
-        } catch(e){}
-        msgIn.value = '';
-        note('已发送');
-        poll();
-        setTimeout(poll, 1400);
-        setTimeout(poll, 3600);
-      })
-      .catch(function(){ note('发送失败，检查网络再试'); })
-      .then(function(){ clearTimeout(tid); busy = false; sendB.disabled = false; });
+    var done = function(err, id){
+      busy = false; sendB.disabled = false;
+      if (err){ note('发送失败，检查网络再试'); return; }
+      var t = nowSec();
+      if (id){
+        myIds[id] = 1;
+        try { ss('shuttle32-chat-mine', JSON.stringify(myIds)); } catch(e){}
+        take({ id: id, n: nm, m: m, t: t });
+        render();
+      }
+      ss('shuttle32-chat-last', String(Date.now()));
+      if (typed) ss('shuttle32-chat-name', nm); else { try{ localStorage.removeItem('shuttle32-chat-name'); }catch(e){} }
+      msgIn.value = '';
+      note(gate ? '已发出' : '已提交，等记分台放行后显示');
+      if (gate) pollOut();
+    };
+
+    if (gate){
+      var id = mid();
+      publish(OUT, { k: 'm', id: id, n: nm, m: m, t: nowSec() }, true, function(err){ done(err, id); });
+    } else {
+      publish(IN, { n: nm, m: m, t: nowSec() }, false, function(err, d){ done(err, d && d.id ? d.id : ''); });
+    }
   }
-  sendB.onclick = send;
-  nameIn.addEventListener('change', function(){
-    var v = (nameIn.value || '').trim().slice(0, 8);
-    try { if (v) localStorage.setItem('shuttle32-chat-name', v); else localStorage.removeItem('shuttle32-chat-name'); } catch(e){}
+
+  /* ---------- 绑定 ---------- */
+  if (sendB) sendB.onclick = send;
+  if (nameIn){
+    try { nameIn.value = ls('shuttle32-chat-name', '') || ''; } catch(e){}
+    nameIn.addEventListener('change', function(){
+      var v = (nameIn.value || '').trim().slice(0, 8);
+      try { if (v) ss('shuttle32-chat-name', v); else localStorage.removeItem('shuttle32-chat-name'); } catch(e){}
+    });
+  }
+  if (msgIn) msgIn.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); send(); } });
+
+  if (!IS_RO && modBox){
+    if (modWords) modWords.value = ls('shuttle32-chat-words', '');
+    if (modTok) modTok.value = ls('shuttle32-chat-tok', '');
+    if (modOn) modOn.onchange = function(){
+      gate = !!modOn.checked;
+      ss('shuttle32-chat-gate', gate ? '1' : '0');
+      paintMod(); status();
+      if (gate) pollIn();
+    };
+    if (modManual) modManual.onchange = function(){
+      manual = !!modManual.checked;
+      ss('shuttle32-chat-manual', manual ? '1' : '0');
+      paintMod();
+    };
+    if (modSave) modSave.onclick = function(){
+      ss('shuttle32-chat-words', (modWords.value || '').trim());
+      note('词表已保存');
+      paintMod();
+    };
+    if (modTokSave) modTokSave.onclick = function(){
+      ss('shuttle32-chat-tok', (modTok.value || '').trim());
+      note(modTok.value.trim() ? '令牌已保存，放行将走私有频道' : '已清空令牌');
+      paintMod();
+    };
+    paintMod();
+  } else if (modBox){
+    modBox.style.display = 'none';
+  }
+
+  if (hint) hint.textContent = IS_RO
+    ? '发言先到记分台，老师放行后才显示 · 消息约保留 12 小时'
+    : '你是记分台：同学发的消息由你放行，随时可以删';
+
+  /* ---------- 启动 ---------- */
+  function tickOut(){ if (!document.hidden) pollOut(); }
+  function tickIn(){ if (!document.hidden && gate) pollIn(); }
+
+  pollOut();
+  if (gate) pollIn();
+  setInterval(tickOut, 20000);
+  setInterval(tickIn, 6000);
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden){ pollOut(); if (gate) pollIn(); }
   });
-  msgIn.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); send(); } });
-  poll();
-  setInterval(function(){ if (!document.hidden) poll(); }, 20000);
 })();
 </script>
 </body>
