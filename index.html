@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>32人单打 · 实时排名</title>
+<title>校羽毛球赛 · 男单/女单 实时排名</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@600;700;900&display=swap">
 <style>
 
@@ -1448,7 +1448,7 @@ body.big .sexbar button small{font-size:13px}
   function renderStats(){
     var done = T.doneCount(state), total = T.totalCount(state);
     $('#doneNum').textContent = done;
-    var chipTotal = $('#doneTotal'); if (chipTotal) chipTotal.textContent = '/' + total + ' 场';
+    var chipTotal = $('#doneTotal'); if (chipTotal) chipTotal.textContent = ' / ' + total + ' 场';
     var s1Total = $('#s1Total'); if (s1Total) s1Total.textContent = '/ ' + total + ' 场';
     $('#s1').textContent = done;
     $('#s1bar').style.width = (total ? (done/total*100) : 0).toFixed(1)+'%';
@@ -1598,8 +1598,44 @@ body.big .sexbar button small{font-size:13px}
   $('#drawer').onclick = function(e){ if (e.target === this) this.classList.remove('on'); };
 
   /* ---------- 渲染：小组 ---------- */
+
+  function skelGroups(){
+    var frag = document.createDocumentFragment();
+    var tip = el('div','hint2','预设赛程 · 32 人 / 8 组 × 4 人：每组单循环 6 场，共 24 场，各组第 1 名进 8 强。导入名单后自动按真实人数和姓名重排。');
+    tip.style.cssText = 'margin:4px 0 12px;line-height:1.7';
+    frag.append(tip);
+    var wrap = el('div');
+    wrap.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px';
+    var pairs = [[1,4],[2,3],[1,3],[2,4],[1,2],[3,4]];
+    for (var gi=0; gi<8; gi++){
+      var g = String.fromCharCode(65+gi);
+      var card = el('div','gcard');
+      var head = el('div','ghead');
+      head.append(el('span','g', g + ' 组'), el('span','st','4 人 · 6 场'));
+      var list = el('div','mlist');
+      for (var si=1; si<=4; si++){
+        var row = el('div','mrow');
+        row.append(el('span','', g + si + '　' + (SEX==='m'?'男':'女') + (gi*4+si) + '号'));
+        list.append(row);
+      }
+      var rd = el('div','mlist');
+      rd.style.cssText = 'border-top:1px dashed rgba(10,60,51,.18);margin-top:6px;padding-top:6px';
+      pairs.forEach(function(pp, pi){
+        var row2 = el('div','mrow');
+        row2.append(el('span','','第' + (pi+1) + ' 场　' + g + pp[0] + ' vs ' + g + pp[1]));
+        rd.append(row2);
+      });
+      card.append(head, list, rd);
+      wrap.append(card);
+    }
+    frag.append(wrap);
+    return frag;
+  }
   function renderGroups(){
     var box = $('#groupsBox'); box.innerHTML = '';
+    T.bind(state);
+    box.style.display = state.roster.length ? '' : 'block';
+    if (!state.roster.length){ box.append(skelGroups()); return; }
     T.GROUPS.forEach(function(g){
       var card = el('div','gcard');
       var head = el('div','ghead');
@@ -1680,9 +1716,45 @@ body.big .sexbar button small{font-size:13px}
     return d;
   }
 
+  function skelBracket(){
+    var frag = document.createDocumentFragment();
+    var tip = el('div','hint2','预设 8 强：各组第 1 名交叉对阵（A1-H1、D1-E1、B1-G1、C1-F1），一局 21 分；半决赛起三局两胜。导入名单并打完小组赛后自动生成真实对阵。');
+    tip.style.cssText = 'margin:4px 0 12px;line-height:1.7';
+    frag.append(tip);
+    var box = el('div');
+    box.style.cssText = 'display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start';
+    function ph(a, b, lab){
+      var d = el('div','mcard');
+      d.style.cssText = 'min-width:150px';
+      [a, b].forEach(function(t){
+        var z = el('div','z');
+        z.append(el('span','nm', t), el('span','sc','—'));
+        d.append(z);
+      });
+      var tag = el('div','tag');
+      tag.append(el('span','', lab), el('span','','预设'));
+      d.append(tag);
+      return d;
+    }
+    var c1 = el('div','bcol'); c1.append(el('div','bcol-h','8 强 · 一局21分'));
+    var b1 = el('div','bcol-body');
+    [['A1','H1'],['D1','E1'],['B1','G1'],['C1','F1']].forEach(function(pp){ b1.append(ph(pp[0], pp[1], '8 强')); });
+    c1.append(b1);
+    var c2 = el('div','bcol'); c2.append(el('div','bcol-h','半决赛 · 三局两胜'));
+    var b2 = el('div','bcol-body'); b2.append(ph('待定','待定','半决赛')); b2.append(ph('待定','待定','半决赛')); c2.append(b2);
+    var c3 = el('div','bcol'); c3.append(el('div','bcol-h','决赛 · 三局两胜'));
+    var b3 = el('div','bcol-body'); b3.append(ph('待定','待定','决赛')); c3.append(b3);
+    box.append(c1, c2, c3);
+    frag.append(box);
+    return frag;
+  }
   function renderBracket(){
     var box = $('#bracketBox'); box.innerHTML = '';
     T.bind(state);
+    box.style.display = state.roster.length ? '' : 'block';
+    if (!state.roster.length){
+      box.append(skelBracket()); return;
+    }
     var p = T.PLAN;
     if (!p || !p.ko.length){
       box.append(el('div','hint2','名单填好、小组赛开打后，这里会自动生成淘汰赛对阵。'));
@@ -2695,6 +2767,9 @@ body.big .sexbar button small{font-size:13px}
     } catch(e){}
     var sp = /[?&]sex=([mw])/.exec(q);
     if (sp) SEX = sp[1];
+    if (SEX==='w' && !(DB.w.roster||[]).length && (DB.m.roster||[]).length) SEX = 'm';
+    else if (SEX==='m' && !(DB.m.roster||[]).length && (DB.w.roster||[]).length) SEX = 'w';
+    if (!sp && !(DB.m.roster||[]).length && !(DB.w.roster||[]).length) SEX = 'm';
     state = DB[SEX];
     bindSexBar();
     renderAll();
