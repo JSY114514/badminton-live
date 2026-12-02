@@ -630,6 +630,21 @@ button:active,.btn:active{filter:brightness(.97)}
 /* 导航吸顶跟随顶栏实际高度 */
 .nav{top:var(--navTop,76px)}
 
+/* ===== 赛场讨论 ===== */
+.chatwrap{background:var(--glass);border:1px solid var(--rim);border-radius:var(--radius);box-shadow:var(--sh-glass);padding:14px}
+.chatlist{max-height:46vh;min-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding-right:4px}
+.chatem{font-size:12px;color:var(--muted);text-align:center;padding:40px 0;letter-spacing:.4px}
+.cmsg{display:flex;flex-direction:column;gap:3px;max-width:86%}
+.cmsg.me{align-self:flex-end;align-items:flex-end}
+.cmeta{font-size:10px;color:#6C7975;letter-spacing:.5px}
+.cbub{background:rgba(255,255,255,.84);border:1px solid rgba(6,36,30,.10);color:#1D3A33;border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.65;word-break:break-word}
+.cmsg.me .cbub{background:linear-gradient(150deg,#FFF3D6,#EFD79B);border-color:rgba(228,199,132,.7);color:#3B2E10}
+.chatrow{display:flex;gap:8px;margin-top:12px;align-items:center}
+.chatrow input{border:1px solid rgba(6,36,30,.14);border-radius:10px;padding:9px 11px;font-size:12.5px;background:rgba(255,255,255,.85);font-family:inherit;color:var(--ink)}
+.chatrow input:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px rgba(30,138,117,.16)}
+.chatrow #chatName{flex:0 0 96px}
+.chatrow #chatMsg{flex:1;min-width:0}
+.chatstat{font-size:10.5px;color:#6C7975;margin-top:8px;letter-spacing:.3px}
 /* 打印：只出当前页的表格，去特效 */
 @media print{
   @page{margin:12mm}
@@ -685,6 +700,7 @@ body.big .sexbar button small{font-size:11px}
   <button type="button" data-page="groups" aria-selected="false">小组积分</button>
   <button type="button" data-page="bracket" aria-selected="false">对阵图</button>
   <button type="button" data-page="queue" aria-selected="false">待打</button>
+  <button type="button" data-page="chat" aria-selected="false">讨论</button>
   <button type="button" data-page="entry" aria-selected="false">成绩录入</button>
   <button type="button" data-page="setup" aria-selected="false">名单与设置</button>
 </nav>
@@ -785,6 +801,22 @@ body.big .sexbar button small{font-size:11px}
   <p class="note" style="margin-top:12px">小组赛按轮次排：第1轮打完再打第2轮；淘汰赛对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
 </section>
 
+<!-- ===== 视图：赛场讨论 ===== -->
+<section class="page" id="p-chat">
+  <div class="sec-h">
+    <h2>赛场讨论</h2>
+    <span class="hint">谁都能发言，昵称自取 · 违规词自动拦截 · 消息约保留 12 小时</span>
+  </div>
+  <div class="chatwrap">
+    <div class="chatlist" id="chatList"><div class="chatem" id="chatEmpty">还没人说话，来抢个第一句。</div></div>
+    <div class="chatrow">
+      <input id="chatName" maxlength="8" placeholder="昵称（选填）" autocomplete="off">
+      <input id="chatMsg" maxlength="60" placeholder="给场上的同学喊两句…" autocomplete="off">
+      <button class="btn p" type="button" id="chatSend">发送</button>
+    </div>
+    <div class="chatstat" id="chatStat">连接中…</div>
+  </div>
+</section>
 <!-- ===== 视图：成绩录入 ===== -->
 <section class="page" id="p-entry">
   <div class="sec-h">
@@ -2388,7 +2420,7 @@ body.big .sexbar button small{font-size:11px}
   /* ---------- 导航 ---------- */
   function go(page){
     if (VIEWER && page === 'entry') page = 'rank';
-    ['rank','groups','bracket','queue','entry','setup'].forEach(function(k){
+    ['rank','groups','bracket','queue','chat','entry','setup'].forEach(function(k){
       $('#p-'+k).classList.toggle('on', k===page);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){
@@ -2721,7 +2753,7 @@ body.big .sexbar button small{font-size:11px}
           bindSexBar();
           renderAll();
           var hs0 = /[#&]v=(\w+)/.exec(location.hash);
-          go(hs0 && ['rank','groups','bracket','queue','setup'].indexOf(hs0[1]) >= 0 ? hs0[1] : 'rank');
+          go(hs0 && ['rank','groups','bracket','queue','chat','setup'].indexOf(hs0[1]) >= 0 ? hs0[1] : 'rank');
           var wq0 = /[?&]who=([A-H][1-8])/.exec(q);
           if (wq0) openPlayer(wq0[1]);
           return;
@@ -2775,7 +2807,7 @@ body.big .sexbar button small{font-size:11px}
     renderAll();
     prevSnap = snapshot();
     var v = /[#&]v=(\w+)/.exec(location.hash) || /[?&]v=(\w+)/.exec(q);
-    if (v && ['rank','groups','bracket','queue','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
+    if (v && ['rank','groups','bracket','queue','chat','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
     var mm = /[?&]m=([A-Za-z0-9\-]+)/.exec(q);
     if (mm && T.defOf(mm[1])) { cur = T.defOf(mm[1]); renderList(); renderPanel(); }
     var wq = /[?&]who=([A-H][1-8])/.exec(q);
@@ -2868,7 +2900,123 @@ body.big .sexbar button small{font-size:11px}
     }, { passive: true });
   });
 })();
-</script></body>
+</script>
+<script>
+/* ===== 赛场讨论：匿名频道 + 违规词拦截 ===== */
+(function(){
+  var TOPIC = 'bmx5e8a31c7d94f260b';
+  var URL = 'https://ntfy.sh/' + TOPIC;
+  var BAD = [
+    /(傻逼|煞笔|cnm|nmsl|操你|草泥马|去死|贱人|婊子|杂种|废物|滚出去)/i,
+    /(约炮|裸聊|一夜情|成人片|黄片|色情|招嫖|嫖娼)/,
+    /(赌球|博彩|棋牌|网赚|刷单|返利|兼职日结|代考|代写|代做|套现|高利贷)/,
+    /(加(我|微信|vx|薇)|扫(码|二维码)|进群|群号|私聊)/i,
+    /(http|https|www\.|\.com|\.cn|\.net|\.xyz)/i,
+    /(反动|颠覆|游行|示威|静坐|抗议|暴乱|分裂)/,
+    /(9{5,}|1{6,}|\d{8,})/
+  ];
+  var list = document.getElementById('chatList');
+  if (!list) return;
+  var empty = document.getElementById('chatEmpty');
+  var nameIn = document.getElementById('chatName');
+  var msgIn = document.getElementById('chatMsg');
+  var sendB = document.getElementById('chatSend');
+  var stat = document.getElementById('chatStat');
+  var lastTime = 0, myIds = {}, seen = {}, nCount = 0, busy = false;
+  try { nameIn.value = localStorage.getItem('shuttle32-chat-name') || ''; } catch(e){}
+
+  function note(t){ if (stat) stat.textContent = t; }
+  function blocked(s){
+    var t = String(s || '').replace(/\s+/g, '').toLowerCase();
+    for (var i=0;i<BAD.length;i++){ if (BAD[i].test(t)) return true; }
+    return false;
+  }
+  function hhmm(ts){
+    var d = new Date((ts || 0) * 1000);
+    var h = d.getHours(), m = d.getMinutes();
+    return (h<10?'0':'') + h + ':' + (m<10?'0':'') + m;
+  }
+  function add(o){
+    if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
+    var wrap = document.createElement('div');
+    wrap.className = 'cmsg' + (o.me ? ' me' : '');
+    var meta = document.createElement('div');
+    meta.className = 'cmeta';
+    meta.textContent = o.n + ' · ' + hhmm(o.time);
+    var bub = document.createElement('div');
+    bub.className = 'cbub';
+    bub.textContent = o.m;
+    wrap.append(meta, bub);
+    list.append(wrap);
+    nCount++;
+    while (list.children.length > 90) list.removeChild(list.firstChild);
+    list.scrollTop = list.scrollHeight;
+  }
+  function poll(){
+    var since = lastTime ? String(lastTime + 1) : 'all';
+    fetch(URL + '/json?poll=1&since=' + since, { cache: 'no-store' })
+      .then(function(r){ return r.text(); })
+      .then(function(txt){
+        var lines = (txt || '').split('\n'), got = 0;
+        lines.forEach(function(line){
+          if (!line) return;
+          var o;
+          try { o = JSON.parse(line); } catch(e){ return; }
+          if (!o || !o.id || seen[o.id]) return;
+          seen[o.id] = 1;
+          if (o.time && o.time > lastTime) lastTime = o.time;
+          var nm = '匿名观众', m = String(o.message || '');
+          try {
+            var j = JSON.parse(m);
+            if (j && typeof j.m === 'string'){
+              nm = String(j.n || '匿名观众').slice(0, 8);
+              m = String(j.m);
+            }
+          } catch(e){}
+          if (!m.trim() || blocked(m) || blocked(nm)) return;
+          m = m.slice(0, 60);
+          add({ n: nm, m: m, time: o.time, me: !!myIds[o.id] });
+          got++;
+        });
+        note(got ? ('已连接 · 共 ' + nCount + ' 条') : (nCount ? ('已连接 · 共 ' + nCount + ' 条，暂无新消息') : '已连接 · 还没有人发言'));
+      })
+      .catch(function(){ note('讨论区连不上，20 秒后自动重试'); });
+  }
+  function send(){
+    if (busy) return;
+    var nm = (nameIn.value || '').trim().slice(0, 8) || '匿名观众';
+    var m = (msgIn.value || '').trim();
+    if (!m){ note('先写两句再发'); return; }
+    if (Array.from(m).length > 60){ note('最多 60 个字'); return; }
+    if (blocked(nm) || blocked(m)){ note('这句里有不适合现场的内容，换个说法'); return; }
+    var last = 0;
+    try { last = +(localStorage.getItem('shuttle32-chat-last') || 0); } catch(e){}
+    if (Date.now() - last < 15000){ note('慢一点，15 秒后再发'); return; }
+    busy = true; sendB.disabled = true;
+    fetch(URL, { method:'POST', headers:{ 'Content-Type':'text/plain' }, body: JSON.stringify({ n: nm, m: m }) })
+      .then(function(r){ if (!r.ok) throw new Error('bad'); return r.json().catch(function(){ return {}; }); })
+      .then(function(d){
+        if (d && d.id) myIds[d.id] = 1;
+        try {
+          localStorage.setItem('shuttle32-chat-last', String(Date.now()));
+          localStorage.setItem('shuttle32-chat-name', nm);
+        } catch(e){}
+        msgIn.value = '';
+        note('已发送');
+        poll();
+        setTimeout(poll, 1400);
+        setTimeout(poll, 3600);
+      })
+      .catch(function(){ note('发送失败，检查网络再试'); })
+      .then(function(){ busy = false; sendB.disabled = false; });
+  }
+  sendB.onclick = send;
+  msgIn.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); send(); } });
+  poll();
+  setInterval(function(){ if (!document.hidden) poll(); }, 20000);
+})();
+</script>
+</body>
 </html>
 
 
