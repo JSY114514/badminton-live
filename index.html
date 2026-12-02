@@ -115,7 +115,7 @@ button{font-family:inherit}
 }
 .nav button:hover{color:var(--ink-2)}
 .nav button[aria-selected="true"]{
-  color:#0B463B;font-weight:800;border-bottom-color:var(--gold);
+  color:#0B463B;font-weight:800;border-bottom-color:transparent;
 }
 
 /* ===== 页容器 ===== */
@@ -414,6 +414,57 @@ textarea:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px r
   .sec-h h2,.sec-h .hint{color:#000}
   .tw,.gcard,.panel,.form,.listbox{background:#fff!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
+
+/* ===== 液态玻璃 · 动效层 ===== */
+/* 环境光呼吸 */
+#glow{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#glow i{position:absolute;display:block;border-radius:50%;will-change:transform;animation:blobDrift 24s cubic-bezier(.45,0,.55,1) infinite alternate}
+#glow .b1{width:46vw;height:46vw;left:-12vw;top:-16vw;background:radial-gradient(circle,rgba(64,214,180,.55),rgba(64,214,180,0) 68%);filter:blur(38px);animation-duration:26s}
+#glow .b2{width:42vw;height:42vw;right:-10vw;top:-14vw;background:radial-gradient(circle,rgba(232,190,104,.5),rgba(232,190,104,0) 66%);filter:blur(42px);animation-duration:31s;animation-delay:-8s}
+#glow .b3{width:52vw;height:52vw;right:6vw;bottom:-24vh;background:radial-gradient(circle,rgba(38,168,142,.5),rgba(38,168,142,0) 68%);filter:blur(46px);animation-duration:35s;animation-delay:-16s}
+@keyframes blobDrift{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  50%{transform:translate3d(3.5vw,-2vh,0) scale(1.09)}
+  100%{transform:translate3d(-4vw,3.5vh,0) scale(1.16)}
+}
+
+/* 玻璃高光跟随指针 */
+.lit{background-image:var(--sheen), radial-gradient(220px 200px at var(--mx,50%) var(--my,0%), rgba(255,255,255,.5), rgba(255,255,255,.14) 42%, transparent 72%)!important}
+
+/* 行入场 */
+tbody tr{animation:rowIn .40s cubic-bezier(.22,.61,.36,1) both}
+@keyframes rowIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+tbody tr:nth-child(1){animation-delay:0s} tbody tr:nth-child(2){animation-delay:.02s}
+tbody tr:nth-child(3){animation-delay:.04s} tbody tr:nth-child(4){animation-delay:.06s}
+tbody tr:nth-child(5){animation-delay:.08s} tbody tr:nth-child(6){animation-delay:.10s}
+tbody tr:nth-child(7){animation-delay:.12s} tbody tr:nth-child(8){animation-delay:.14s}
+tbody tr:nth-child(9){animation-delay:.16s} tbody tr:nth-child(10){animation-delay:.18s}
+tbody tr:nth-child(n+11){animation-delay:.20s}
+
+/* 页面切换：玻璃浮起 */
+.page.on{animation:pageIn .5s cubic-bezier(.2,.7,.3,1) both}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px) scale(.994)}to{opacity:1;transform:none}}
+
+/* 导航滑片 */
+.nav button{position:relative;z-index:1}
+.nind{position:absolute;top:9px;height:calc(100% - 18px);border-radius:999px;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.30));
+  border:1px solid rgba(255,255,255,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.4), 0 8px 18px -12px rgba(3,20,17,.7);
+  transition:left .36s cubic-bezier(.34,1.15,.4,1), width .36s cubic-bezier(.34,1.15,.4,1), opacity .2s}
+
+/* 按压反馈 */
+.press{transform:scale(.972)!important;transition:transform .09s ease!important}
+
+/* 冠军横幅扫光 */
+.champ::after{animation:sheenSweep 6.5s ease-in-out infinite}
+@keyframes sheenSweep{0%{transform:translateX(-55%)}55%,100%{transform:translateX(70%)}}
+
+/* 榜单名次变化时高亮 */
+@keyframes rankFlash{0%{background-color:rgba(228,199,132,.55)}100%{background-color:transparent}}
+
+/* 投屏大字：呼吸光 */
+body.big .sec-h h2{text-shadow:0 0 18px rgba(228,199,132,.45)}
 </style>
 </head>
 <body>
@@ -1620,5 +1671,55 @@ textarea:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px r
   }
 })();
 </script>
-</body>
+<script>
+/* ===== 液态玻璃 · 交互动效 ===== */
+(function(){
+  var glow = document.createElement('div'); glow.id = 'glow';
+  glow.innerHTML = '<i class="b1"></i><i class="b2"></i><i class="b3"></i>';
+  document.body.appendChild(glow);
+
+  var nav = document.getElementById('nav');
+  if (nav){
+    var ind = document.createElement('div'); ind.className = 'nind';
+    nav.appendChild(ind);
+    var place = function(){
+      var act = nav.querySelector('button[aria-selected="true"]');
+      if (!act){ ind.style.opacity = 0; return; }
+      ind.style.opacity = 1;
+      ind.style.left = act.offsetLeft + 'px';
+      ind.style.width = act.offsetWidth + 'px';
+    };
+    place(); setTimeout(place, 120);
+    window.addEventListener('resize', place);
+    Array.prototype.forEach.call(nav.querySelectorAll('button'), function(b){
+      b.addEventListener('click', function(){ requestAnimationFrame(place); setTimeout(place, 120); });
+    });
+  }
+
+  var SEL = '.card,.gcard,.mcard,.stat,.panel,.listbox,.form,.vs-big .p';
+  document.addEventListener('pointermove', function(e){
+    var t = e.target.closest && e.target.closest(SEL);
+    if (!t) return;
+    var r = t.getBoundingClientRect();
+    t.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    t.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    if (!t.classList.contains('lit')) t.classList.add('lit');
+  }, { passive: true });
+  document.addEventListener('pointerout', function(e){
+    var t = e.target.closest && e.target.closest(SEL);
+    if (t && !t.contains(e.relatedTarget)) t.classList.remove('lit');
+  }, { passive: true });
+
+  document.addEventListener('pointerdown', function(e){
+    var b = e.target.closest && e.target.closest('button');
+    if (b) b.classList.add('press');
+  }, { passive: true });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    document.addEventListener(ev, function(e){
+      var b = e.target.closest && e.target.closest('button');
+      if (b) b.classList.remove('press');
+    }, { passive: true });
+  });
+})();
+</script></body>
 </html>
