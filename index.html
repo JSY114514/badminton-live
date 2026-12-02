@@ -643,15 +643,16 @@ button:active,.btn:active{filter:brightness(.97)}
   .note{color:#555!important}
 }
 /* ===== 男女单打切换条 ===== */
-.sexbar{display:flex;gap:10px;margin:0 0 16px;position:sticky;top:var(--navTop,0px);z-index:35;padding:4px 0 6px;background:linear-gradient(180deg,rgba(246,244,238,.92),rgba(246,244,238,.55));backdrop-filter:blur(8px)}
-.sexbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 12px;border-radius:14px;border:1px solid rgba(10,60,51,.14);background:rgba(255,255,255,.62);color:#0A3C33;font:inherit;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease;-webkit-tap-highlight-color:transparent}
-.sexbar button b{font-size:15px;letter-spacing:2px}
-.sexbar button small{font-size:11px;color:#6C7975;letter-spacing:.4px}
-.sexbar button[aria-selected="true"]{background:radial-gradient(120% 130% at 18% 0%,#13604F 0%,#0A3C33 60%,#062420 100%);color:#F4E9CE;border-color:rgba(228,199,132,.5);box-shadow:0 16px 32px -22px rgba(6,36,32,.95), inset 0 1px 0 rgba(255,255,255,.14)}
-.sexbar button[aria-selected="true"] small{color:rgba(244,233,206,.78)}
+.sexbar{display:flex;justify-content:center;margin:0 0 14px;position:sticky;top:var(--navTop,0px);z-index:35;padding:6px 0 8px;background:linear-gradient(180deg,rgba(246,244,238,.95),rgba(246,244,238,.62));backdrop-filter:blur(8px)}
+.sexbar .seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(10,60,51,.055);border:1px solid rgba(10,60,51,.12)}
+.sexbar button{display:flex;align-items:baseline;gap:7px;padding:6px 18px;border-radius:999px;border:0;background:transparent;color:#52736B;font:inherit;cursor:pointer;transition:background .2s ease,color .2s ease,transform .18s ease;-webkit-tap-highlight-color:transparent}
+.sexbar button b{font-size:13px;letter-spacing:1.6px;font-weight:700}
+.sexbar button small{font-size:10.5px;letter-spacing:.3px;opacity:.8}
+.sexbar button[aria-selected="true"]{background:#0A3C33;color:#EFDDB6;box-shadow:0 8px 18px -12px rgba(6,36,32,.9), inset 0 1px 0 rgba(255,255,255,.12)}
+.sexbar button[aria-selected="true"] small{color:rgba(239,221,182,.85)}
 .sexbar button:active{transform:scale(.985)}
-body.big .sexbar button b{font-size:18px}
-body.big .sexbar button small{font-size:13px}
+body.big .sexbar button b{font-size:15px}
+body.big .sexbar button small{font-size:12px}
 @media print{.sexbar{display:none!important}}
 </style>
 </head>
@@ -688,8 +689,10 @@ body.big .sexbar button small{font-size:13px}
 <main class="wrap">
 
 <div class="sexbar" id="sexBar">
-  <button type="button" id="sexM" aria-selected="true"><b>男子单打</b><small id="sexMMeta">0 人</small></button>
-  <button type="button" id="sexW" aria-selected="false"><b>女子单打</b><small id="sexWMeta">0 人</small></button>
+  <div class="seg">
+    <button type="button" id="sexM" aria-selected="true"><b>男子单打</b><small id="sexMMeta">0 人</small></button>
+    <button type="button" id="sexW" aria-selected="false"><b>女子单打</b><small id="sexWMeta">0 人</small></button>
+  </div>
 </div>
 
 <!-- ===== 视图：实时排名 ===== -->
@@ -2684,6 +2687,7 @@ body.big .sexbar button small{font-size:13px}
     var total = n >= 2 ? gm + Math.max(0, q-1) + (q >= 4 ? 1 : 0) : 0;
     var done = 0;
     for (var id in (st.res||{})) if (st.res[id] && st.res[id].g) done++;
+    if (n < 2) return n + ' 人';
     return n + ' 人 · ' + done + '/' + total + ' 场';
   }
   function paintSexBar(){
