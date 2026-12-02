@@ -415,6 +415,7 @@ textarea:focus{outline:none;border-color:var(--green2);box-shadow:0 0 0 3px rgba
     <div class="row">
       <button class="btn p" type="button" id="btnShare">复制实时快照链接</button>
       <button class="btn s" type="button" id="btnExport">导出备份</button>
+      <button class="btn s" type="button" id="btnPush">导出 data.json</button>
       <button class="btn s" type="button" id="btnImport">导入备份</button>
     </div>
     <textarea id="backup" style="min-height:110px;margin-top:10px" placeholder="导出后这里会出现备份内容；粘贴别人的备份后点“导入备份”即可恢复。"></textarea>
@@ -614,7 +615,7 @@ textarea:focus{outline:none;border-color:var(--green2);box-shadow:0 0 0 3px rgba
     return sides(def);
   }
 
-  var PRI = { FIRST:1, SECOND:2, THIRD:3, FOURTH:4, L8:5, L16:6, QUAL:7, GROUPOUT:8, PENDING:9 };
+  var PRI = { FIRST:1, SECOND:2, THIRD:3, FOURTH:4, QUAL:5, L8:6, L16:7, GROUPOUT:8, PENDING:9 };
   var LAB = {
     FIRST:'冠军', SECOND:'亚军', THIRD:'第3名', FOURTH:'第4名',
     L8:'八强', L16:'十六强', QUAL:'在赛', GROUPOUT:'小组赛', PENDING:'进行中'
@@ -1377,6 +1378,16 @@ textarea:focus{outline:none;border-color:var(--green2);box-shadow:0 0 0 3px rgba
       state = s; persist(); renderNames(); renderAll(); toast('已导入备份');
     } catch(e){ toast('备份内容无法识别'); }
   };
+  $('#btnPush').onclick = function(){
+    var data = { names: state.names, res: state.res, ts: Date.now() };
+    var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'data.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+    toast('已下载 data.json，传到 GitHub 仓库根目录即可');
+  };
   $('#btnReset').onclick = function(){
     if (!confirm('清空全部比分？名单会保留。')) return;
     state.res = {}; persist(); renderAll(); toast('成绩已清空');
@@ -1410,14 +1421,38 @@ textarea:focus{outline:none;border-color:var(--green2);box-shadow:0 0 0 3px rgba
         }
       } catch(e){}
     }
+    var hasLocal = false;
     try {
       var saved = localStorage.getItem(KEY);
-      if (saved){ var o = JSON.parse(saved); if (o && o.res){ state = o; if (!state.names) state.names = T.defaultNames(); } }
+      if (saved){ var o = JSON.parse(saved); if (o && o.res){ state = o; if (!state.names) state.names = T.defaultNames(); hasLocal = true; } }
     } catch(e){}
     renderAll();
     var v = /[#&]v=(\w+)/.exec(location.hash) || /[?&]v=(\w+)/.exec(q);
     if (v && ['rank','groups','bracket','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
+    if (!hasLocal && /^http/.test(location.protocol)) pullLive();
   })();
+
+  /* ---------- 线上数据：从同目录 data.json 读取，30 秒自动刷新 ---------- */
+  var liveTimer = null;
+  function pullLive(){
+    var url = location.pathname.replace(/[^/]*$/, '') + 'data.json?t=' + Date.now();
+    fetch(url, { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+      if (!d || !d.res) return;
+      var ts = d.ts || 0;
+      if (!liveTimer){
+        VIEWER = true;
+        var bn = $('#vbanner');
+        bn.classList.add('on');
+        bn.innerHTML = '<span>📡</span><span>线上数据：每 30 秒自动刷新，只读。记分台录入后上传 data.json，这里就会更新。</span>';
+        $('#liveTxt').textContent = '线上同步';
+        var nb = document.querySelector('#nav button[data-page="entry"]');
+        if (nb) nb.style.display = 'none';
+      }
+      state = { names: d.names || T.defaultNames(), res: d.res, ts: ts };
+      renderAll();
+      if (!liveTimer) liveTimer = setInterval(pullLive, 30000);
+    }).catch(function(){ if (!liveTimer) liveTimer = setTimeout(pullLive, 15000); });
+  }
 })();
 </script>
 </body>
