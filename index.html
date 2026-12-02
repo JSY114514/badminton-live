@@ -391,6 +391,30 @@ textarea:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px r
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
+/* ===== 赛场播报横幅 ===== */
+.ticker{position:fixed;left:0;right:0;bottom:0;z-index:32;display:none;align-items:center;height:36px;
+  background:linear-gradient(90deg, rgba(7,32,27,.96), rgba(12,48,41,.92) 40%, rgba(7,32,27,.96));
+  border-top:1px solid rgba(228,199,132,.5);color:#F5EEDC;overflow:hidden;
+  box-shadow:0 -10px 30px -18px rgba(0,0,0,.65)}
+.ticker.on{display:flex}
+.tk-lab{flex:0 0 auto;display:flex;align-items:center;gap:6px;height:100%;padding:0 12px;
+  background:linear-gradient(160deg,#C9A45C,#9A7838);color:#12261F;font-size:11.5px;font-weight:800;letter-spacing:1px}
+.tk-lab i{width:6px;height:6px;border-radius:50%;background:#12261F;opacity:.55;animation:tkblink 1.4s infinite}
+@keyframes tkblink{0%,100%{opacity:.25}50%{opacity:.9}}
+.tk-view{flex:1 1 auto;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+.tk-track{display:inline-flex;align-items:center;height:100%;animation:tkroll linear infinite;will-change:transform}
+.tk-run{display:inline-block;white-space:nowrap;padding-right:64px;font-size:12.5px;letter-spacing:.4px;font-variant-numeric:tabular-nums}
+.tk-run b{color:#E9CD8E;font-weight:800}
+@keyframes tkroll{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+body.big .ticker{height:46px}
+body.big .tk-run{font-size:16px}
+body.big .tk-lab{font-size:13px;padding:0 16px}
+.wrap{padding-bottom:64px}
+@media (prefers-reduced-motion:reduce){
+  .tk-track{animation:none}
+  .tk-run:nth-child(2){display:none}
+}
+
 /* ===== 现场增强：ETA / 点分器 / 选手路线 / 历史版本 ===== */
 .eta{font-size:10.5px;color:var(--faint);margin-top:4px;letter-spacing:.2px;font-variant-numeric:tabular-nums}
 .stepper{display:inline-flex;align-items:center;gap:4px;padding:2px;border-radius:10px}
@@ -610,7 +634,7 @@ button:active,.btn:active{filter:brightness(.97)}
 @media print{
   @page{margin:12mm}
   body{background:#fff!important;color:#111!important}
-  #glow,.nind,.top,.vbanner,.nav,.toast,.champ,.stats,.onboard,#fBulk,#fNames,#fAuto,#fWhy,#drawer{display:none!important}
+  #glow,.nind,.top,.vbanner,.nav,.toast,.champ,.stats,.onboard,#fBulk,#fNames,#fAuto,#fWhy,#drawer,#ticker{display:none!important}
   .wrap{padding:0;max-width:none}
   .tw,.card,.form{box-shadow:none!important;background:#fff!important;border:1px solid #ddd!important}
   th,td{border-bottom:1px solid #e2e2e2!important;padding:7px 8px!important;color:#111!important}
@@ -865,6 +889,15 @@ button:active,.btn:active{filter:brightness(.97)}
 </section>
 
 </main>
+
+<div class="ticker" id="ticker">
+  <span class="tk-lab"><i></i>赛场播报</span>
+  <div class="tk-view">
+    <div class="tk-track" id="tkTrack">
+      <span class="tk-run" id="tkA"></span><span class="tk-run" id="tkA2"></span>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -1916,8 +1949,49 @@ button:active,.btn:active{filter:brightness(.97)}
   }
 
   /* ---------- 全局渲染 ---------- */
+  /* ---------- 赛场播报横幅 ---------- */
+  var lastTkText = '';
+  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+  function tickerSegments(){
+    var segs = [];
+    var sm = T.stageMap(state), champ = null;
+    for (var cid in sm) if (sm[cid] === 'FIRST') champ = cid;
+    if (champ) segs.push('<b>冠军</b> ' + esc(nm(champ)));
+    var fin = state.fin || {};
+    var ids = Object.keys(state.res).filter(function(id){ return T.isDone(state, id); });
+    ids.sort(function(a,b){ return (fin[b]||0) - (fin[a]||0); });
+    ids.slice(0,4).forEach(function(id, i){
+      var d = T.defOf(id), r = state.res[id]; if (!d) return;
+      var w = T.winnerOf(r, d); if (!w) return;
+      var ss = d.stage === 'group' ? [d.a, d.b] : T.koSides(d, state);
+      var hot = (i === 0 && fin[id] && Date.now() - fin[id] < 5*60000) ? '刚刚完赛 · ' : '';
+      segs.push(hot + T.stageLabelOf(d) + ' <b>' + esc(nm(w==='a'?ss[0]:ss[1])) + '</b> ' + scoreText(r, d) + ' 胜 ' + esc(nm(w==='a'?ss[1]:ss[0])));
+    });
+    var nx = T.nextPending(state);
+    if (nx && nx.def){
+      var ss2 = nx.def.stage === 'group' ? [nx.def.a, nx.def.b] : T.koSides(nx.def, state);
+      segs.push('下一场 ' + T.stageLabelOf(nx.def) + ' ' + esc(nm(ss2[0]) || '待定') + ' vs ' + esc(nm(ss2[1]) || '待定'));
+    }
+    segs.push('已完赛 <b>' + T.doneCount(state) + ' / 64</b> 场');
+    return segs;
+  }
+  function renderTicker(){
+    var bar = $('#ticker'); if (!bar) return;
+    var done = T.doneCount(state);
+    if (!done){ bar.classList.remove('on'); return; }
+    bar.classList.add('on');
+    var html = tickerSegments().join(' <span style="opacity:.4">◆</span> ');
+    if (html === lastTkText) return;
+    lastTkText = html;
+    $('#tkA').innerHTML = html;
+    $('#tkA2').innerHTML = html;
+    var w = ($('#tkA').scrollWidth || 700) + 64;
+    var dur = Math.max(20, w / 55);
+    $('#tkTrack').style.animationDuration = dur.toFixed(1) + 's';
+  }
+
   function renderAll(){
-    renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel();
+    renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel(); renderTicker();
     if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); renderHist(); }
   }
 
