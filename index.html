@@ -856,7 +856,7 @@ body.big .sexbar button small{font-size:11px}
 
   <div class="form" id="fBulk">
     <h3>① 批量导入名单（当前：<span id="bulkSex">男单</span>，最多 32 人）</h3>
-    <div class="sub">每行一个名字，系统按人数自动分组：≤8 人分 2 组、≤16 人分 4 组、更多分 8 组；组内单循环，每组前 1—2 名进淘汰赛。</div>
+    <div class="sub">每行一个名字，系统按人数自动分组：≤8 人分 2 组、≤16 人分 4 组、更多分 8 组；组内单循环，每组前 1—2 名进淘汰赛。<b>名单顺序＝种子序</b>：第 1 行是 1 号种子，按顺序依次分散到不同小组，强手小组赛不会碰面。</div>
     <textarea id="bulk" placeholder="张三&#10;李四&#10;王五&#10;……（一行一个人，男女分开各自导入）"></textarea>
     <div class="row">
       <button class="btn p" type="button" id="btnBulk">导入名单</button>
@@ -1073,17 +1073,23 @@ body.big .sexbar button small{font-size:11px}
   }
   function blank(){ return { roster:[], res:{}, fin:{}, ts:0 }; }
 
-  /* 名单 */
+  /* 名单：种子分散落位，名单顺序即种子序（1 号最强）
+     1~G 号分别进 A~? 的第 1 位，G+1~2G 号进第 2 位，依次类推，保证强手小组赛不同组 */
+  function seatIndex(p, id){
+    var gi = id.charCodeAt(0) - 65, seat = parseInt(id.slice(1), 10);
+    var G = p.groups.length;
+    if (!(gi >= 0 && gi < G && seat >= 1)) return -1;
+    var idx = (seat - 1) * G + gi;
+    return idx < p.roster.length ? idx : -1;
+  }
   function nameOf(st, id){
     var p = bind(st);
-    var g = id.charAt(0), seat = parseInt(id.slice(1), 10);
-    for (var i=0;i<p.groups.length;i++){
-      if (p.groups[i].g === g){
-        var nm = p.roster[p.groups[i].off + seat - 1];
-        if (nm && String(nm).trim()) return String(nm).trim();
-      }
+    var idx = seatIndex(p, id);
+    if (idx >= 0){
+      var nm = p.roster[idx];
+      if (nm && String(nm).trim()) return String(nm).trim();
     }
-    return g + seat;
+    return id;
   }
   function seatOf(id){ return parseInt(id.slice(1), 10); }
   function groupOf(id){ return id.charAt(0); }
@@ -1323,7 +1329,7 @@ body.big .sexbar button small{font-size:11px}
 
   root.T = {
     bind:bind, plan:plan,
-    blank:blank, nameOf:nameOf, seatOf:seatOf, groupOf:groupOf, groupInfo:groupInfo,
+    blank:blank, nameOf:nameOf, seatIndex:seatIndex, seatOf:seatOf, groupOf:groupOf, groupInfo:groupInfo,
     winnerOf:winnerOf, isDone:isDone, groupRows:groupRows, orderGroup:orderGroup,
     isGroupDone:isGroupDone, allGroupsDone:allGroupsDone, qualifiersOf:qualifiersOf,
     koSides:koSides, stageMap:stageMap, rankRows:rankRows, doneCount:doneCount, totalCount:totalCount,
@@ -2144,11 +2150,12 @@ body.big .sexbar button small{font-size:11px}
       renderRONames();
       return;
     }
-    T.PLAN.groups.forEach(function(gr){
+    var G = T.PLAN.groups.length;
+    T.PLAN.groups.forEach(function(gr, gi){
       var ng = el('div','ng');
       ng.append(el('div','gh', gr.g + ' 组'));
       for (var i=0;i<gr.size;i++){
-        var idx = gr.off + i;
+        var idx = i * G + gi;
         var inp = document.createElement('input');
         inp.type = 'text';
         inp.placeholder = gr.g + (i+1) + ' 待填';
@@ -2156,7 +2163,7 @@ body.big .sexbar button small{font-size:11px}
         inp.setAttribute('data-idx', String(idx));
         inp.oninput = (function(k){
           return function(){
-            state.roster[k] = inp.value;
+            state.roster[k] = this.value;
             try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
             if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
             T.bind(state);
@@ -2179,12 +2186,12 @@ body.big .sexbar button small{font-size:11px}
       grid.append(el('div','hint2','暂无' + (SEX==='m'?'男单':'女单') + '名单'));
       return;
     }
-    T.PLAN.groups.forEach(function(gr){
+    var G = T.PLAN.groups.length;
+    T.PLAN.groups.forEach(function(gr, gi){
       var ng = el('div','ng');
       ng.append(el('div','gh', gr.g + ' 组'));
       for (var i=0;i<gr.size;i++){
-        var id = gr.g + (i+1);
-        var nmx = (state.roster[gr.off+i] || '').trim();
+        var nmx = (state.roster[i * G + gi] || '').trim();
         var d = el('div','ro-nm' + (nmx ? '' : ' dim'), nmx || '待定');
         ng.append(d);
       }
