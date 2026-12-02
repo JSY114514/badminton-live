@@ -1934,17 +1934,30 @@ button:active,.btn:active{filter:brightness(.97)}
 
   /* ---------- 初始化 ---------- */
   /* ---------- 只读端 / 控制端 ---------- */
+  var roKind = 'live';
+  var liveStamp = 0;
+  function clockOf(t){
+    if (!t) return '';
+    var d = new Date(t);
+    function p(n){ return (n < 10 ? '0' : '') + n; }
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function paintBanner(){
+    var bn = $('#vbanner'); if (!bn) return;
+    var tail = liveStamp ? ('　最后更新 ' + clockOf(liveStamp)) : '';
+    if (roKind === 'live'){
+      bn.innerHTML = '<span>📡</span><span>只读端 · 每 15 秒自动刷新' + tail + '。成绩只在记分台那台设备录入。</span>';
+    } else {
+      bn.innerHTML = '<span>🔒</span><span>只读端 · 实时快照，只能看不能改' + tail + '。</span>';
+    }
+  }
   function setRO(kind){
     VIEWER = true;
     document.body.classList.add('ro');
     var bn = $('#vbanner'); bn.classList.add('on'); bn.style.display = 'flex';
-    if (kind === 'live'){
-      bn.innerHTML = '<span>📡</span><span>只读端 · 线上数据每 15 秒自动刷新。成绩只在记分台那台设备录入，上传 data.json 后这里自动更新。</span>';
-      $('#liveTxt').textContent = '线上同步';
-    } else {
-      bn.innerHTML = '<span>🔒</span><span>只读端 · 这是实时快照，只能看不能改。要录成绩请用控制端（记分台那台电脑）。</span>';
-      $('#liveTxt').textContent = '只读观赛';
-    }
+    roKind = kind;
+    paintBanner();
+    $('#liveTxt').textContent = (kind === 'live' ? '线上同步' : '只读观赛');
     var nb = document.querySelector('#nav button[data-page="entry"]');
     if (nb){ nb.style.display = 'none'; nb.setAttribute('aria-selected','false'); }
     var sh = document.querySelector('#p-setup .sec-h h2');
@@ -1960,6 +1973,7 @@ button:active,.btn:active{filter:brightness(.97)}
         if (s && s.res){
           state = s;
           if (!state.names) state.names = T.defaultNames();
+          liveStamp = s.ts || 0;
           setRO('snapshot');
           renderAll();
           var hs = /[#&]v=(\w+)/.exec(location.hash);
@@ -1990,6 +2004,8 @@ button:active,.btn:active{filter:brightness(.97)}
         setRO('live');
       }
       state = { names: d.names || T.defaultNames(), res: d.res, ts: ts };
+      liveStamp = ts || Date.now();
+      if (VIEWER) paintBanner();
       renderAll();
       if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
     }).catch(function(){ if (!liveTimer) liveTimer = setTimeout(pullLive, 15000); });
