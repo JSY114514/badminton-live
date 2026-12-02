@@ -642,6 +642,17 @@ button:active,.btn:active{filter:brightness(.97)}
   .page.on .sec-h h2{font-size:15pt}
   .note{color:#555!important}
 }
+/* ===== 男女单打切换条 ===== */
+.sexbar{display:flex;gap:10px;margin:0 0 16px;position:sticky;top:var(--navTop,0px);z-index:35;padding:4px 0 6px;background:linear-gradient(180deg,rgba(246,244,238,.92),rgba(246,244,238,.55));backdrop-filter:blur(8px)}
+.sexbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 12px;border-radius:14px;border:1px solid rgba(10,60,51,.14);background:rgba(255,255,255,.62);color:#0A3C33;font:inherit;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease;-webkit-tap-highlight-color:transparent}
+.sexbar button b{font-size:15px;letter-spacing:2px}
+.sexbar button small{font-size:11px;color:#6C7975;letter-spacing:.4px}
+.sexbar button[aria-selected="true"]{background:radial-gradient(120% 130% at 18% 0%,#13604F 0%,#0A3C33 60%,#062420 100%);color:#F4E9CE;border-color:rgba(228,199,132,.5);box-shadow:0 16px 32px -22px rgba(6,36,32,.95), inset 0 1px 0 rgba(255,255,255,.14)}
+.sexbar button[aria-selected="true"] small{color:rgba(244,233,206,.78)}
+.sexbar button:active{transform:scale(.985)}
+body.big .sexbar button b{font-size:18px}
+body.big .sexbar button small{font-size:13px}
+@media print{.sexbar{display:none!important}}
 </style>
 </head>
 <body>
@@ -650,13 +661,13 @@ button:active,.btn:active{filter:brightness(.97)}
   <div class="brand">
     <div class="mark"><span>羽</span></div>
     <div class="brand-txt">
-      <span class="t1">32人单打 · 实时排名</span>
-      <span class="t2">校羽毛球赛 ｜ 11月30日—12月2日</span>
+      <span class="t1">校羽毛球赛 · 男单 / 女单</span>
+      <span class="t2">实时排名 ｜ 11月30日—12月2日</span>
     </div>
   </div>
   <div class="hud">
     <span class="chip"><i class="dot"></i><span id="liveTxt">记分台在线</span></span>
-    <span class="chip">已完成 <b id="doneNum">0</b>/64 场</span>
+    <span class="chip">已完成 <b id="doneNum">0</b><span id="doneTotal">/ 64 场</span></span>
     <span class="chip hide-sm">阶段：<b id="stageTxt">小组赛</b></span>
     <button class="tbtn" id="btnBig" type="button">投屏大字</button>
     <button class="tbtn" id="btnPrint" type="button">打印</button>
@@ -676,12 +687,17 @@ button:active,.btn:active{filter:brightness(.97)}
 
 <main class="wrap">
 
+<div class="sexbar" id="sexBar">
+  <button type="button" id="sexM" aria-selected="true"><b>男子单打</b><small id="sexMMeta">0 人</small></button>
+  <button type="button" id="sexW" aria-selected="false"><b>女子单打</b><small id="sexWMeta">0 人</small></button>
+</div>
+
 <!-- ===== 视图：实时排名 ===== -->
 <section class="page on" id="p-rank">
   <div class="stats">
     <div class="stat">
       <div class="k">已完成</div>
-      <div class="v num"><span id="s1">0</span><small>/ 64 场</small></div>
+      <div class="v num"><span id="s1">0</span><small id="s1Total">/ 64 场</small></div>
       <div class="bar"><i id="s1bar" style="width:0%"></i></div>
     </div>
     <div class="stat gold">
@@ -690,8 +706,8 @@ button:active,.btn:active{filter:brightness(.97)}
       <div class="eta" id="etaTxt">—</div>
     </div>
     <div class="stat">
-      <div class="k">参赛 / 出线</div>
-      <div class="v num"><span id="s3">32</span><small>/ 16 人</small></div>
+      <div class="k" id="s3lab">参赛 / 出线</div>
+      <div class="v num"><span id="s3">32</span><small id="s3Qual">/ 16 人</small></div>
     </div>
     <div class="stat">
       <div class="k">最近更新</div>
@@ -727,14 +743,14 @@ button:active,.btn:active{filter:brightness(.97)}
       <tbody id="rankBody"></tbody>
     </table>
   </div>
-  <p class="note" style="margin-top:10px">阶段说明：冠军／亚军／第3名／第4名为最终名次；八强＝8强赛负者（并列5—8名）；十六强＝16强负者（并列9—16名）；小组赛＝未出线（并列17—32名）。“在赛”表示还在赛程中。</p>
+  <p class="note" style="margin-top:10px">阶段说明：冠军／亚军／第3名／第4名为最终名次；八强＝8强赛负者（并列5—8名）；小组赛＝未出线（并列第5名之后）。“在赛”表示还在赛程中。</p>
 </section>
 
 <!-- ===== 视图：小组积分 ===== -->
 <section class="page" id="p-groups">
   <div class="sec-h">
     <h2>小组积分榜</h2>
-    <span class="hint">8组×4人单循环，每组前2名出线；15分一局，胜2分、负1分、弃权0分</span>
+    <span class="hint">按人数自动分组单循环；15分一局，胜2分、负1分、弃权0分</span>
   </div>
   <div class="groups" id="groupsBox"></div>
   <p class="note" style="margin-top:12px">同分处理：① 两人同分先看相互战绩；② 三人及以上同分比这几人之间的净胜分；③ 仍相同比总净胜分、再比总得分。弃权按 0:15 判负，弃权方记 0 分。</p>
@@ -744,10 +760,10 @@ button:active,.btn:active{filter:brightness(.97)}
 <section class="page" id="p-bracket">
   <div class="sec-h">
     <h2>淘汰赛对阵</h2>
-    <span class="hint">16强一局21分 ｜ 8强起三局两胜21分 ｜ 组第1对别组第2，同组回避</span>
+    <span class="hint">首轮一局21分，此后三局两胜 ｜ 小组第1与别组第2交叉，同组回避</span>
   </div>
   <div class="bracket" id="bracketBox"></div>
-  <p class="note" style="margin-top:12px">落位规则：A1—B2、C1—D2、E1—F2、G1—H2 为上半区；B1—A2、D1—C2、F1—E2、H1—G2 为下半区。胜者自动进入下一轮，无需手动改表。</p>
+  <p class="note" style="margin-top:12px">落位规则：小组第1与别组第2交叉对阵，同组回避；轮空自动晋级。胜者自动进入下一轮，无需手动改表。</p>
 </section>
 
 <!-- ===== 视图：待打场次 ===== -->
@@ -808,9 +824,9 @@ button:active,.btn:active{filter:brightness(.97)}
   </div>
 
   <div class="form" id="fBulk">
-    <h3>① 批量导入 32 人名单</h3>
-    <div class="sub">每行一个名字，按 A组1—4号、B组1—4号……顺序自动填位。留空的行显示“待填”。</div>
-    <textarea id="bulk" placeholder="张三&#10;李四&#10;王五&#10;……（共32行）"></textarea>
+    <h3>① 批量导入名单（当前：<span id="bulkSex">男单</span>，最多 32 人）</h3>
+    <div class="sub">每行一个名字，系统按人数自动分组：≤8 人分 2 组、≤16 人分 4 组、更多分 8 组；组内单循环，每组前 1—2 名进淘汰赛。</div>
+    <textarea id="bulk" placeholder="张三&#10;李四&#10;王五&#10;……（一行一个人，男女分开各自导入）"></textarea>
     <div class="row">
       <button class="btn p" type="button" id="btnBulk">导入名单</button>
       <button class="btn s" type="button" id="btnShuffle">随机分组（打乱顺序）</button>
@@ -913,52 +929,140 @@ button:active,.btn:active{filter:brightness(.97)}
 <!-- ===== 核心逻辑（无 DOM，可单独测试） ===== -->
 <script id="core">
 (function(root){
-  var GROUPS = 'ABCDEFGH'.split('');
-  var ROUNDS = [[[1,4],[2,3]],[[1,3],[2,4]],[[1,2],[3,4]]];
-  var R16PAIR = [['A1','B2'],['C1','D2'],['E1','F2'],['G1','H2'],['B1','A2'],['D1','C2'],['F1','E2'],['H1','G2']];
-  var CAP = {group:20, r16:30, qf:30, sf:30, third:30, final:30};
+  var LETTERS = 'ABCDEFGH'.split('');
+  var GROUPS = [], GM = [], KO = [], ALL = [], PLAN = null, BOUND = null, CURKEY = '';
 
-  function groupMatches(){
-    var out = [];
-    GROUPS.forEach(function(g){
-      ROUNDS.forEach(function(rd, ri){
-        rd.forEach(function(pair, ki){
-          out.push({ id:'G-'+g+'-'+ri+'-'+ki, g:g, r:ri, k:ki, a:g+pair[0], b:g+pair[1], bo:1, stage:'group' });
+  /* ---------- 基础 ---------- */
+  function rosterOf(st){ return (st && st.roster) || []; }
+  function splitSizes(n, g){
+    var base = Math.floor(n / g), extra = n % g, out = [];
+    for (var i=0;i<g;i++) out.push(base + (i<extra?1:0));
+    return out;
+  }
+  function pickFormat(n){
+    if (n <= 8) return { g: 2, top: 2 };
+    if (n <= 16) return { g: 4, top: 2 };
+    return { g: 8, top: 1 };
+  }
+  /* 单循环赛程：轮转法，人数奇数时每人轮空一次 */
+  function rr(ids){
+    var arr = ids.slice();
+    if (arr.length % 2) arr.push(null);
+    var half = arr.length / 2, rounds = arr.length - 1, out = [];
+    for (var r=0;r<rounds;r++){
+      var pairs = [];
+      for (var i=0;i<half;i++){
+        var a = arr[i], b = arr[arr.length-1-i];
+        if (a && b) pairs.push([a,b]);
+      }
+      out.push(pairs);
+      arr = [arr[0], arr[arr.length-1]].concat(arr.slice(1, arr.length-1));
+    }
+    return out;
+  }
+  /* 标准淘汰赛落位：1-8、4-5、2-7、3-6 … */
+  function seedOrder(n){
+    var arr = [1];
+    for (var size=2; size<=n; size*=2){
+      var next = [];
+      for (var i=0;i<arr.length;i++){ next.push(arr[i]); next.push(size+1-arr[i]); }
+      arr = next;
+    }
+    return arr;
+  }
+
+  /* ---------- 构建赛程 ---------- */
+  function buildPlan(st){
+    var roster = rosterOf(st), n = roster.length;
+    if (n < 2) return { roster:roster, groups:[], gm:[], ko:[], q:0, total:0, letters:[], format:{g:0,top:0} };
+    var f = pickFormat(n), sizes = splitSizes(n, f.g);
+    var groups = [], off = 0;
+    for (var i=0;i<f.g;i++){
+      var g = LETTERS[i], ids = [];
+      for (var s=1;s<=sizes[i];s++) ids.push(g+s);
+      groups.push({ g:g, ids:ids, size:sizes[i], off:off });
+      off += sizes[i];
+    }
+    var gm = [];
+    groups.forEach(function(gr){
+      rr(gr.ids).forEach(function(pairs, r){
+        pairs.forEach(function(pair, k){
+          gm.push({ id:'G-'+gr.g+'-'+r+'-'+k, g:gr.g, r:r, k:k, a:pair[0], b:pair[1], bo:1, stage:'group' });
         });
       });
     });
-    return out;
-  }
-  var GM = groupMatches();
 
-  function koDefs(){
-    var out = [];
-    R16PAIR.forEach(function(p, i){
-      out.push({ id:'K16-'+i, stage:'r16', bo:1, src:[{type:'slot',v:p[0]},{type:'slot',v:p[1]}] });
-    });
-    for (var i=0;i<4;i++) out.push({ id:'K8-'+i, stage:'qf', bo:3, src:[{type:'win',v:'K16-'+(2*i)},{type:'win',v:'K16-'+(2*i+1)}] });
-    for (var j=0;j<2;j++) out.push({ id:'K4-'+j, stage:'sf', bo:3, src:[{type:'win',v:'K8-'+(2*j)},{type:'win',v:'K8-'+(2*j+1)}] });
-    out.push({ id:'K3', stage:'third', bo:3, src:[{type:'lose',v:'K4-0'},{type:'lose',v:'K4-1'}] });
-    out.push({ id:'KF', stage:'final', bo:3, src:[{type:'win',v:'K4-0'},{type:'win',v:'K4-1'}] });
-    return out;
-  }
-  var KO = koDefs();
-  var ALL = GM.concat(KO);
-  function defOf(id){ for (var i=0;i<ALL.length;i++) if (ALL[i].id===id) return ALL[i]; return null; }
+    var q = f.g * f.top;
+    var rounds = Math.round(Math.log(q) / Math.log(2));
+    var order = seedOrder(q);
+    var ko = [], prev = null;
+    for (var rd=0; rd<rounds; rd++){
+      var cnt = q / Math.pow(2, rd+1);
+      var ids = [];
+      for (var j=0;j<cnt;j++){
+        var id = (cnt === 1) ? 'KF' : ('K' + (cnt*2) + '-' + j);
+        var stage = (cnt === 1) ? 'final' : (cnt === 2 ? 'sf' : 'qf');
+        var src;
+        if (rd === 0){
+          src = [{type:'seed', v:order[2*j]}, {type:'seed', v:order[2*j+1]}];
+        } else {
+          src = [{type:'win', v:prev[2*j]}, {type:'win', v:prev[2*j+1]}];
+        }
+        ko.push({ id:id, stage:stage, bo:(rd===0?1:3), src:src, round:rd });
+        ids.push(id);
+      }
+      prev = ids;
+    }
+    if (rounds >= 2){
+      ko.push({ id:'K3', stage:'third', bo:3, src:[{type:'lose', v:prev[0]}, {type:'lose', v:prev[1]}], round:rounds });
+    }
 
-  function blank(){
-    return { names:{}, res:{}, ts:0, demo:false };
+    return { roster:roster, groups:groups, gm:gm, ko:ko, q:q, total:gm.length + q - 1 + (rounds>=2?1:0), letters:groups.map(function(g){return g.g;}), format:f };
   }
-  function defaultNames(){
-    var n = {};
-    GROUPS.forEach(function(g){ [1,2,3,4].forEach(function(i){ n[g+i] = ''; }); });
-    return n;
+
+  function bind(st){
+    var key = (st && st.roster) ? st.roster.join('\u0001') : '';
+    if (BOUND !== st || CURKEY !== key){
+      BOUND = st; CURKEY = key;
+      PLAN = buildPlan(st);
+      GROUPS = PLAN.letters.slice();
+      GM = PLAN.gm.slice();
+      KO = PLAN.ko.slice();
+      ALL = GM.concat(KO);
+    }
+    return PLAN;
   }
+
+  function plan(st){ return bind(st); }
+  function defOf(id){
+    var p = PLAN || buildPlan({roster:[]});
+    for (var i=0;i<p.gm.length;i++) if (p.gm[i].id === id) return p.gm[i];
+    for (var j=0;j<p.ko.length;j++) if (p.ko[j].id === id) return p.ko[j];
+    return null;
+  }
+  function blank(){ return { roster:[], res:{}, fin:{}, ts:0 }; }
+
+  /* 名单 */
   function nameOf(st, id){
-    var n = st.names && st.names[id];
-    if (n && String(n).trim()) return String(n).trim();
-    return id;
+    var p = bind(st);
+    var g = id.charAt(0), seat = parseInt(id.slice(1), 10);
+    for (var i=0;i<p.groups.length;i++){
+      if (p.groups[i].g === g){
+        var nm = p.roster[p.groups[i].off + seat - 1];
+        if (nm && String(nm).trim()) return String(nm).trim();
+      }
+    }
+    return g + seat;
   }
+  function seatOf(id){ return parseInt(id.slice(1), 10); }
+  function groupOf(id){ return id.charAt(0); }
+  function groupInfo(st, g){
+    var p = bind(st);
+    for (var i=0;i<p.groups.length;i++) if (p.groups[i].g === g) return p.groups[i];
+    return null;
+  }
+
+  /* ---------- 比分 ---------- */
   function winnerOf(res, def){
     if (!res || !res.g || !def) return null;
     var g1 = res.g[0];
@@ -972,13 +1076,17 @@ button:active,.btn:active{filter:brightness(.97)}
     if (a>=2) return 'a'; if (b>=2) return 'b'; return null;
   }
   function isDone(st, id){
-    var d = defOf(id); return !!winnerOf(st.res[id], d);
+    var d = defOf(id);
+    return !!winnerOf(st.res[id], d);
   }
 
+  /* ---------- 小组积分 ---------- */
   function groupRows(g, st){
+    var info = groupInfo(st, g);
+    if (!info) return [];
     var row = {};
-    [1,2,3,4].forEach(function(i){
-      var id = g+i; row[id] = { id:id, g:g, seat:i, pl:0, w:0, l:0, pf:0, pa:0, pts:0 };
+    info.ids.forEach(function(id, i){
+      row[id] = { id:id, g:g, seat:i+1, pl:0, w:0, l:0, pf:0, pa:0, pts:0 };
     });
     GM.forEach(function(m){
       if (m.g !== g) return;
@@ -986,19 +1094,18 @@ button:active,.btn:active{filter:brightness(.97)}
       var x = r.g[0][0], y = r.g[0][1];
       if (x==null || y==null) return;
       var A = row[m.a], B = row[m.b];
+      if (!A || !B) return;
       A.pl++; B.pl++; A.pf += x; A.pa += y; B.pf += y; B.pa += x;
       if (r.fo === 'a'){ A.l++; B.w++; A.pts += 0; B.pts += 2; }
       else if (r.fo === 'b'){ A.w++; B.l++; A.pts += 2; B.pts += 0; }
       else if (x > y){ A.w++; B.l++; A.pts += 2; B.pts += 1; }
       else if (y > x){ A.l++; B.w++; A.pts += 1; B.pts += 2; }
     });
-    return [row[g+1], row[g+2], row[g+3], row[g+4]];
+    return info.ids.map(function(id){ return row[id]; });
   }
-
   function statCmp(a,b){
     return (b.pts-a.pts) || ((b.pf-b.pa)-(a.pf-a.pa)) || (b.pf-a.pf);
   }
-
   function orderGroup(g, st){
     var rows = groupRows(g, st).slice().sort(statCmp);
     var blocks = [], cur = [];
@@ -1007,12 +1114,10 @@ button:active,.btn:active{filter:brightness(.97)}
       cur.push(r);
     });
     if (cur.length) blocks.push(cur);
-
     var out = [];
     blocks.forEach(function(blk){
       if (blk.length === 1){ out.push(blk[0]); return; }
       var ids = blk.map(function(r){ return r.id; });
-
       if (blk.length === 2){
         var m = null;
         GM.forEach(function(mm){
@@ -1027,14 +1132,13 @@ button:active,.btn:active{filter:brightness(.97)}
           return;
         }
       }
-      // 3人及以上：先算这几人相互之间的净胜分
       var net = {}, sc = {};
       ids.forEach(function(id){ net[id]=0; sc[id]=0; });
       GM.forEach(function(mm){
         if (mm.g !== g) return;
         if (ids.indexOf(mm.a) < 0 || ids.indexOf(mm.b) < 0) return;
-        var rr = st.res[mm.id]; if (!rr || !rr.g || !rr.g[0]) return;
-        var aa = rr.g[0][0], bb = rr.g[0][1];
+        var rr2 = st.res[mm.id]; if (!rr2 || !rr2.g || !rr2.g[0]) return;
+        var aa = rr2.g[0][0], bb = rr2.g[0][1];
         if (aa==null||bb==null) return;
         net[mm.a] += aa-bb; net[mm.b] += bb-aa;
         sc[mm.a] += aa; sc[mm.b] += bb;
@@ -1047,34 +1151,42 @@ button:active,.btn:active{filter:brightness(.97)}
     });
     return out;
   }
-
   function isGroupDone(g, st){
+    var info = groupInfo(st, g); if (!info) return false;
     var ok = true;
     GM.forEach(function(m){ if (m.g===g && !isDone(st, m.id)) ok = false; });
     return ok;
   }
   function allGroupsDone(st){
-    return GROUPS.every(function(g){ return isGroupDone(g, st); });
+    var p = bind(st);
+    if (!p.groups.length) return false;
+    return p.groups.every(function(gr){ return isGroupDone(gr.g, st); });
   }
-  function qualifierOf(g, seat, st){
-    var ord = orderGroup(g, st);
-    var r = ord[seat-1];
-    return r ? r.id : null;
+  function qualifiersOf(st){
+    var p = bind(st);
+    if (!allGroupsDone(st)) return [];
+    var seeds = [], runners = [];
+    p.groups.forEach(function(gr){
+      var ord = orderGroup(gr.g, st);
+      if (ord[0]) seeds.push(ord[0].id);
+      if (p.format.top > 1 && ord[1]) runners.push(ord[1].id);
+    });
+    return seeds.concat(runners);
   }
 
+  /* ---------- 淘汰赛 ---------- */
   function koSides(def, st){
     var memo = {};
+    var qp = null;
     function sides(d){
       if (memo[d.id]) return memo[d.id];
       var out = d.src.map(function(s){
-        if (s.type === 'slot'){
-          var g = s.v.charAt(0), seat = parseInt(s.v.charAt(1), 10);
-          if (!isGroupDone(g, st)) return null;
-          return qualifierOf(g, seat, st);
+        if (s.type === 'seed'){
+          if (!qp) qp = qualifiersOf(st);
+          return qp[s.v-1] || null;
         }
         var md = defOf(s.v);
-        var rd = st.res[s.v];
-        var w = winnerOf(rd, md);
+        var w = winnerOf(st.res[s.v], md);
         if (!w) return null;
         var ss = sides(md);
         if (s.type === 'win') return w==='a' ? ss[0] : ss[1];
@@ -1086,82 +1198,74 @@ button:active,.btn:active{filter:brightness(.97)}
     return sides(def);
   }
 
-  var PRI = { FIRST:1, SECOND:2, THIRD:3, FOURTH:4, QUAL:5, L8:6, L16:7, GROUPOUT:8, PENDING:9 };
-  var LAB = {
-    FIRST:'冠军', SECOND:'亚军', THIRD:'第3名', FOURTH:'第4名',
-    L8:'八强', L16:'十六强', QUAL:'在赛', GROUPOUT:'小组赛', PENDING:'进行中'
-  };
-  var RANKLAB = {
-    FIRST:'1', SECOND:'2', THIRD:'3', FOURTH:'4',
-    L8:'5—8', L16:'9—16', QUAL:'—', GROUPOUT:'17—32', PENDING:'—'
-  };
+  var PRI = { FIRST:1, SECOND:2, THIRD:3, FOURTH:4, L8:5, L4:6, QUAL:7, GROUPOUT:8, PENDING:9 };
+  var LAB = { FIRST:'冠军', SECOND:'亚军', THIRD:'第3名', FOURTH:'第4名', L8:'八强', L4:'四强', QUAL:'在赛', GROUPOUT:'小组赛', PENDING:'进行中' };
 
   function stageMap(st){
     var m = {};
-    function put(id, v){
-      if (!id) return;
-      if (!m[id] || PRI[v] < PRI[m[id]]) m[id] = v;
-    }
+    function put(id, v){ if (!id) return; if (!m[id] || PRI[v] < PRI[m[id]]) m[id] = v; }
     KO.forEach(function(d){
       var w = winnerOf(st.res[d.id], d);
       if (!w) return;
       var ss = koSides(d, st);
-      var win = w==='a' ? ss[0] : ss[1];
-      var lose = w==='a' ? ss[1] : ss[0];
-      if (d.stage === 'r16') put(lose, 'L16');
-      else if (d.stage === 'qf') put(lose, 'L8');
+      var win = w==='a' ? ss[0] : ss[1], lose = w==='a' ? ss[1] : ss[0];
+      if (d.stage === 'qf') put(lose, 'L8');
+      else if (d.stage === 'sf') put(lose, 'L4');
       else if (d.stage === 'third'){ put(win,'THIRD'); put(lose,'FOURTH'); }
       else if (d.stage === 'final'){ put(win,'FIRST'); put(lose,'SECOND'); }
     });
-    GROUPS.forEach(function(g){
-      var ord = orderGroup(g, st);
-      var done = isGroupDone(g, st);
+    bind(st).groups.forEach(function(gr){
+      var ord = orderGroup(gr.g, st), done = isGroupDone(gr.g, st);
       ord.forEach(function(r, i){
         if (m[r.id]) return;
         if (!done){ m[r.id] = 'PENDING'; return; }
-        m[r.id] = i < 2 ? 'QUAL' : 'GROUPOUT';
+        m[r.id] = i < bind(st).format.top ? 'QUAL' : 'GROUPOUT';
       });
     });
     return m;
   }
 
   function rankRows(st){
-    var sm = stageMap(st);
-    var rows = [];
-    GROUPS.forEach(function(g){
-      var ord = orderGroup(g, st);
-      ord.forEach(function(r){
+    var p = bind(st), sm = stageMap(st), rows = [];
+    p.groups.forEach(function(gr){
+      var ord = orderGroup(gr.g, st);
+      ord.forEach(function(r, i){
         var stg = sm[r.id] || 'PENDING';
-        rows.push({
-          id:r.id, g:g, stage:stg, stageLab:LAB[stg], rankLab:RANKLAB[stg],
-          pts:r.pts, net:r.pf-r.pa, w:r.w, l:r.l, pl:r.pl, seat:r.seat,
-          grank:(function(){ for (var i=0;i<ord.length;i++) if (ord[i].id===r.id) return i+1; })()
-        });
+        var rl = '';
+        if (stg === 'FIRST') rl = '1'; else if (stg === 'SECOND') rl = '2';
+        else if (stg === 'THIRD') rl = '3'; else if (stg === 'FOURTH') rl = '4';
+        else if (stg === 'L8') rl = '5—8'; else if (stg === 'L4') rl = '3—4';
+        else if (stg === 'GROUPOUT') rl = String(p.q + 1) + '—' + p.roster.length;
+        else rl = '—';
+        rows.push({ id:r.id, g:gr.g, stage:stg, stageLab:LAB[stg], rankLab:rl, pts:r.pts,
+          net:r.pf-r.pa, w:r.w, l:r.l, pl:r.pl, seat:i+1, grank:i+1 });
       });
     });
-    rows.sort(function(a,b){
-      return (PRI[a.stage]-PRI[b.stage]) || (b.pts-a.pts) || (b.net-a.net) || (a.seat-b.seat);
-    });
+    rows.sort(function(a,b){ return (PRI[a.stage]-PRI[b.stage]) || (b.pts-a.pts) || (b.net-a.net) || (a.seat-b.seat); });
     return rows;
   }
 
   function doneCount(st){
+    bind(st);
     var n = 0;
     for (var id in st.res){ if (st.res[id] && winnerOf(st.res[id], defOf(id))) n++; }
     return n;
   }
+  function totalCount(st){ return bind(st).total; }
 
   function stageName(st){
+    var p = bind(st);
+    if (!p.ko.length) return '等待名单';
     if (isDone(st,'KF')) return '已结束';
     if (isDone(st,'K3')) return '决赛日';
-    if (isDone(st,'K4-0') || isDone(st,'K4-1')) return '四强赛';
-    if (isDone(st,'K8-0')) return '八强赛';
-    if (isDone(st,'K16-0')) return '十六强';
-    if (allGroupsDone(st)) return '十六强';
+    if (p.ko.some(function(k){ return k.stage==='sf' && isDone(st, k.id); })) return '四强赛';
+    if (p.ko.some(function(k){ return k.stage==='qf' && isDone(st, k.id); })) return '八强赛';
+    if (allGroupsDone(st)) return '淘汰赛';
     return '小组赛';
   }
 
   function nextPending(st){
+    bind(st);
     var i, m;
     for (i=0;i<GM.length;i++){
       m = GM[i];
@@ -1179,7 +1283,6 @@ button:active,.btn:active{filter:brightness(.97)}
   function stageLabelOf(def){
     if (!def) return '';
     if (def.stage === 'group') return def.g + '组 第' + (def.r+1) + '轮';
-    if (def.stage === 'r16') return '16强';
     if (def.stage === 'qf') return '8强';
     if (def.stage === 'sf') return '半决赛';
     if (def.stage === 'third') return '季军赛';
@@ -1187,60 +1290,30 @@ button:active,.btn:active{filter:brightness(.97)}
     return '';
   }
 
-  /* 示例数据：供预览，一键可清 */
-  function seedDemo(){
-    var st = blank();
-    st.demo = true;
-    st.names = defaultNames();
-    var idx = 0;
-    GROUPS.forEach(function(g){
-      [1,2,3,4].forEach(function(i){
-        idx++;
-        st.names[g+i] = '选手' + (idx<10 ? '0'+idx : idx);
-      });
-    });
-    // 小组赛：位次靠前实力略强，制造合理的胜负
-    var scores15 = [[15,9],[15,12],[15,13],[15,7],[15,10],[15,14],[15,11],[15,6],[15,8]];
-    var n = 0;
-    GM.forEach(function(m){
-      var pa = parseInt(m.a.charAt(1),10), pb = parseInt(m.b.charAt(1),10);
-      var strong = pa <= pb ? 'a' : 'b';
-      var sc = scores15[n % scores15.length]; n++;
-      var s = (strong==='a') ? sc : [sc[1], sc[0]];
-      st.res[m.id] = { g:[s], fo:null, done:true };
-    });
-    // 16强：种子（组第1）全胜
-    var r16scores = [[21,15],[21,17],[21,12],[21,18],[21,13],[21,16],[21,14],[21,19]];
-    R16PAIR.forEach(function(p, i){
-      st.res['K16-'+i] = { g:[r16scores[i]], fo:null, done:true };
-    });
-    // 8强：前两场打完，后两场未打，演示“实时”
-    st.res['K8-0'] = { g:[[21,17],[18,21],[21,19]], fo:null, done:true };
-    st.res['K8-1'] = { g:[[21,14],[21,16]], fo:null, done:true };
-    st.ts = Date.now();
-    return st;
-  }
-
   root.T = {
-    GROUPS:GROUPS, GM:GM, KO:KO, ALL:ALL, CAP:CAP, defOf:defOf,
-    blank:blank, defaultNames:defaultNames, nameOf:nameOf,
+    bind:bind, plan:plan,
+    blank:blank, nameOf:nameOf, seatOf:seatOf, groupOf:groupOf, groupInfo:groupInfo,
     winnerOf:winnerOf, isDone:isDone, groupRows:groupRows, orderGroup:orderGroup,
-    isGroupDone:isGroupDone, allGroupsDone:allGroupsDone, qualifierOf:qualifierOf,
-    koSides:koSides, stageMap:stageMap, rankRows:rankRows, doneCount:doneCount,
-    stageName:stageName, nextPending:nextPending, stageLabelOf:stageLabelOf,
-    PRI:PRI, LAB:LAB, RANKLAB:RANKLAB, seedDemo:seedDemo
+    isGroupDone:isGroupDone, allGroupsDone:allGroupsDone, qualifiersOf:qualifiersOf,
+    koSides:koSides, stageMap:stageMap, rankRows:rankRows, doneCount:doneCount, totalCount:totalCount,
+    stageName:stageName, nextPending:nextPending, stageLabelOf:stageLabelOf, defOf:defOf,
+    get GROUPS(){ return GROUPS; }, get GM(){ return GM; }, get KO(){ return KO; }, get ALL(){ return ALL; },
+    get PLAN(){ return PLAN; }
   };
-})(typeof window !== 'undefined' ? window : globalThis);
+})(window);
+
 </script>
 
 <!-- ===== 界面逻辑 ===== -->
 <script id="ui">
 (function(){
   var T = window.T;
-  var KEY = 'shuttle32-live-v1';
+  var KEY = 'shuttle32-live-v2';
+  var OLDKEY = 'shuttle32-live-v1';
   var VIEWER = false;
-  var state = T.blank();
-  state.names = T.defaultNames();
+  var SEX = 'm';
+  var DB = { m: T.blank(), w: T.blank() };
+  var state = DB[SEX];
   var cur = null;              // 当前选中的比赛
   var filter = 'pending';      // 列表筛选
   var lastSync = 0;
@@ -1260,36 +1333,57 @@ button:active,.btn:active{filter:brightness(.97)}
   var bc = ('BroadcastChannel' in window) ? new BroadcastChannel('shuttle32-live') : null;
   var undoStack = [], prevSnap = null, undoLock = false;
 
+  function norm(st){
+    st = st || {};
+    return { roster: (st.roster || []).slice(0,32), res: st.res || {}, fin: st.fin || {}, ts: st.ts || 0 };
+  }
+  function snapshot(){ return JSON.stringify({ m: DB.m, w: DB.w }); }
+  function legacyToState(s){
+    var roster = [];
+    for (var gi=0; gi<8; gi++) for (var si=1; si<=4; si++){
+      var id = String.fromCharCode(65+gi) + si;
+      roster.push((s.names && s.names[id]) || '');
+    }
+    while (roster.length && !roster[roster.length-1]) roster.pop();
+    return { roster: roster, res: s.res || {}, fin: {}, ts: s.ts || 0 };
+  }
+  function maxTs(){ return Math.max(DB.m.ts || 0, DB.w.ts || 0); }
+
   function persist(silent){
     var before = prevSnap;
     state.ts = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
-    if (!undoLock && before && before !== JSON.stringify(state)){
+    DB[SEX] = state;
+    try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+    var now = snapshot();
+    if (!undoLock && before && before !== now){
       undoStack.push(before);
       if (undoStack.length > 20) undoStack.shift();
       if (typeof saveHist === 'function') saveHist(before);
     }
-    prevSnap = JSON.stringify(state);
-    if (bc && !silent) bc.postMessage({ type:'state', payload: state });
+    prevSnap = now;
+    if (bc && !silent) bc.postMessage({ type:'state', payload: JSON.parse(now), sex:SEX });
     if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
     renderAll();
   }
   function doUndo(){
     if (!undoStack.length){ toast('没有可撤销的操作'); return; }
     undoLock = true;
-    state = JSON.parse(undoStack.pop());
-    if (!state.names) state.names = T.defaultNames();
+    var o = JSON.parse(undoStack.pop());
+    DB.m = norm(o.m); DB.w = norm(o.w);
+    state = DB[SEX];
     persist(true);
     undoLock = false;
-    prevSnap = JSON.stringify(state);
+    prevSnap = snapshot();
     renderNames(); renderAll();
     toast('已撤销一步' + (undoStack.length ? '（还可撤 ' + undoStack.length + ' 步）' : ''));
   }
-  function adopt(s){
-    if (!s || typeof s !== 'object' || !s.res) return;
-    if ((s.ts||0) <= (state.ts||0) && state.res && Object.keys(state.res).length) return;
-    state = s;
-    if (!state.names) state.names = T.defaultNames();
+  function adopt(payload){
+    if (!payload || typeof payload !== 'object') return;
+    if (!payload.m || !payload.w) return;
+    var ts = Math.max(payload.m.ts || 0, payload.w.ts || 0);
+    if (ts <= maxTs() && (Object.keys(DB.m.res).length || Object.keys(DB.w.res).length)) return;
+    DB.m = norm(payload.m); DB.w = norm(payload.w);
+    state = DB[SEX];
     renderAll();
     flashSync();
   }
@@ -1301,6 +1395,19 @@ button:active,.btn:active{filter:brightness(.97)}
   if (bc) bc.onmessage = function(e){
     if (e.data && e.data.type === 'state') adopt(e.data.payload);
   };
+
+  /* 性别切换 */
+  function setSex(s){
+    if (s !== 'm' && s !== 'w') return;
+    DB[SEX] = state;
+    SEX = s;
+    try { localStorage.setItem('shuttle32-sex-v1', s); } catch(e){}
+    state = DB[SEX] || (DB[SEX] = T.blank());
+    cur = null;
+    if (typeof paintSexBar === 'function') paintSexBar();
+    renderNames(); renderAll();
+    try { updateHashPage(); } catch(e){}
+  }
 
   /* ---------- 工具 ---------- */
   function $(sel, root){ return (root||document).querySelector(sel); }
@@ -1339,9 +1446,12 @@ button:active,.btn:active{filter:brightness(.97)}
 
   /* ---------- 渲染：概览 ---------- */
   function renderStats(){
-    var done = T.doneCount(state), total = 64;    $('#doneNum').textContent = done;
+    var done = T.doneCount(state), total = T.totalCount(state);
+    $('#doneNum').textContent = done;
+    var chipTotal = $('#doneTotal'); if (chipTotal) chipTotal.textContent = '/' + total + ' 场';
+    var s1Total = $('#s1Total'); if (s1Total) s1Total.textContent = '/ ' + total + ' 场';
     $('#s1').textContent = done;
-    $('#s1bar').style.width = (done/total*100).toFixed(1)+'%';
+    $('#s1bar').style.width = (total ? (done/total*100) : 0).toFixed(1)+'%';
     $('#s2').textContent = total - done;
     $('#s4').textContent = state.ts ? hhmm(state.ts) : '—';
     $('#stageTxt').textContent = T.stageName(state);
@@ -1369,9 +1479,10 @@ button:active,.btn:active{filter:brightness(.97)}
     }
 
     var qual = 0;
-    T.GROUPS.forEach(function(g){ if (T.isGroupDone(g, state)) qual += 2; });
-    $('#s3').textContent = '32';
-    $('#s3').nextElementSibling.textContent = '/ '+qual+' 人';
+    T.GROUPS.forEach(function(g){ if (T.isGroupDone(g, state)) qual += (T.PLAN && T.PLAN.format ? T.PLAN.format.top : 2); });
+    $('#s3').textContent = String(state.roster.length);
+    var s3q = $('#s3Qual'); if (s3q) s3q.textContent = '/ '+qual+' 人';
+    var s3lab = $('#s3lab'); if (s3lab) s3lab.textContent = (SEX==='m'?'男单':'女单') + ' 参赛 / 出线';
 
     var sm = T.stageMap(state);
     var champ = null;
@@ -1401,7 +1512,7 @@ button:active,.btn:active{filter:brightness(.97)}
       card.style.cssText = 'padding:16px 18px;margin-bottom:14px;border-color:#E3D8BC;background:#FFFBEF';
       var h = el('div','', '还没有名单和成绩');
       h.style.cssText = 'font-weight:800;color:#7A5A16;margin-bottom:6px;font-size:14px';
-      var p = el('div','', '先去「名单与设置」把 32 个名字填进去（可整段粘贴），填完自动开始计分。');
+      var p = el('div','', '先去「名单与设置」把' + (SEX==='m'?'男单':'女单') + '的名单粘进去（每行一名），填完自动开始计分。');
       p.style.cssText = 'font-size:12.5px;color:#6C7975;margin-bottom:10px;line-height:1.7';
       var b1 = el('button','btn p','去填名单'); b1.type='button';
       b1.onclick = function(){ go('setup'); };
@@ -1463,7 +1574,7 @@ button:active,.btn:active{filter:brightness(.97)}
     if (!pid) return;
     var list = playerMatches(pid);
     $('#dwName').textContent = nm(pid);
-    $('#dwSub').textContent = pid.charAt(0) + '组 ' + pid.charAt(1) + ' 号位 · 共 ' + list.length + ' 场';
+    $('#dwSub').textContent = T.groupOf(pid) + '组 ' + T.seatOf(pid) + ' 号位 · 共 ' + list.length + ' 场';
     var box = $('#dwList'); box.innerHTML = '';
     list.forEach(function(it){
       var row = el('div','dw-row');
@@ -1493,9 +1604,9 @@ button:active,.btn:active{filter:brightness(.97)}
       var card = el('div','gcard');
       var head = el('div','ghead');
       var gl = el('span','g', g+' 组');
-      var done = 0;
-      T.GM.forEach(function(m){ if (m.g===g && T.isDone(state,m.id)) done++; });
-      var stt = el('span','st', done===6 ? '已完成' : done+'/6 场');
+      var done = 0, gTotal = 0, topN = (T.PLAN && T.PLAN.format ? T.PLAN.format.top : 2);
+      T.GM.forEach(function(m){ if (m.g===g){ gTotal++; if (T.isDone(state,m.id)) done++; } });
+      var stt = el('span','st', (gTotal && done===gTotal) ? '已完成' : done+'/'+gTotal+' 场');
       head.append(gl, stt);
 
       var tw = el('div'); tw.style.overflowX = 'auto';
@@ -1509,8 +1620,8 @@ button:active,.btn:active{filter:brightness(.97)}
       var tbody = el('tbody');
       var ord = T.orderGroup(g, state);
       ord.forEach(function(r, i){
-        var tr = el('tr'); if (i<2) tr.className='adv';
-        var t1 = el('td','', String(i+1)); if (i<2){ var gp=el('span','ga', '晋级'); gp.style.marginLeft='4px'; gp.style.fontSize='10px'; t1.append(gp); }
+        var tr = el('tr'); if (i<topN) tr.className='adv';
+        var t1 = el('td','', String(i+1)); if (i<topN){ var gp=el('span','ga', '晋级'); gp.style.marginLeft='4px'; gp.style.fontSize='10px'; t1.append(gp); }
         var t2 = el('td'); var sp=el('span','',nm(r.id)); sp.style.fontWeight='600'; t2.append(sp);
         var t3 = el('td','n', String(r.pl));
         var t4 = el('td','n', String(r.w));
@@ -1525,7 +1636,7 @@ button:active,.btn:active{filter:brightness(.97)}
         if (m.g !== g) return;
         var r = state.res[m.id];
         var row = el('div', 'mrow' + (T.isDone(state,m.id)?' done':''));
-        var l = el('span','', String(m.a.charAt(1))+'—'+String(m.b.charAt(1))+'　'+nm(m.a)+' vs '+nm(m.b));
+        var l = el('span','', T.seatOf(m.a)+'—'+T.seatOf(m.b)+'　'+nm(m.a)+' vs '+nm(m.b));
         var sc = el('span','sc' + (T.isDone(state,m.id)?' w':''), T.isDone(state,m.id)?scoreText(r,m.def||m) : '未打');
         row.append(l, sc); ml.append(row);
       });
@@ -1571,13 +1682,27 @@ button:active,.btn:active{filter:brightness(.97)}
 
   function renderBracket(){
     var box = $('#bracketBox'); box.innerHTML = '';
-    var cols = [
-      {h:'16 强 · 一局21分', ids:['K16-0','K16-1','K16-2','K16-3','K16-4','K16-5','K16-6','K16-7']},
-      {h:'8 强 · 三局两胜', ids:['K8-0','K8-1','K8-2','K8-3']},
-      {h:'半决赛', ids:['K4-0','K4-1']},
-      {h:'决赛 / 季军赛', ids:['K3','KF']},
-      {h:'冠军', ids:[]}
-    ];
+    T.bind(state);
+    var p = T.PLAN;
+    if (!p || !p.ko.length){
+      box.append(el('div','hint2','名单填好、小组赛开打后，这里会自动生成淘汰赛对阵。'));
+      return;
+    }
+    var rounds = [];
+    p.ko.forEach(function(d){
+      if (d.stage === 'third') return;
+      if (!rounds[d.round]) rounds[d.round] = [];
+      rounds[d.round].push(d.id);
+    });
+    var cols = [];
+    rounds.forEach(function(ids, ri){
+      var first = ids.length * 2;
+      var h = first === 8 ? '8 强 · 一局21分' : first === 4 ? '半决赛 · 三局两胜' : first === 2 ? '决赛 · 三局两胜' : (first + ' 强');
+      var all = ids.slice(0, 9);
+      if (first === 2) all.push('K3');
+      cols.push({ h: h, ids: all });
+    });
+    cols.push({ h:'冠军', ids:[] });
     cols.forEach(function(c, ci){
       var col = el('div','bcol');
       col.append(el('div','bcol-h', c.h));
@@ -1585,7 +1710,7 @@ button:active,.btn:active{filter:brightness(.97)}
       c.ids.forEach(function(id){
         var def = T.defOf(id); if (def) body.append(mcard(def));
       });
-      if (ci === 4){
+      if (ci === cols.length - 1){
         var sm = T.stageMap(state), champ = null, runner = null;
         for (var k in sm){ if (sm[k]==='FIRST') champ=k; if (sm[k]==='SECOND') runner=k; }
         var win = el('div','mcard');
@@ -1633,7 +1758,7 @@ button:active,.btn:active{filter:brightness(.97)}
     body.innerHTML = '';
     var rows = queueRows();
     var hint = $('#queueHint');
-    if (hint) hint.textContent = rows.length ? ('还剩 ' + rows.length + ' 场，按顺序往下打') : '64 场全部结束';
+    if (hint) hint.textContent = rows.length ? ('还剩 ' + rows.length + ' 场，按顺序往下打') : '全部 ' + T.totalCount(state) + ' 场已结束';
     if (!rows.length){
       var tr0 = el('tr');
       var td0 = el('td','', '所有比赛已结束');
@@ -1725,16 +1850,16 @@ button:active,.btn:active{filter:brightness(.97)}
     var done = T.isDone(state, def.id);
 
     p.append(el('h3','', T.stageLabelOf(def) + ' · ' + (def.bo===1?'一局定胜负':'三局两胜')));
-    var sub = el('div','sub', def.stage==='group' ? ('15分制 ｜ 封顶20分') : (def.stage==='r16' ? '21分制 ｜ 封顶30分' : '21分制 ｜ 赢2局即胜'));
+    var sub = el('div','sub', def.stage==='group' ? ('15分制 ｜ 封顶20分') : (def.bo === 1 ? '21分制 ｜ 封顶30分' : '21分制 ｜ 赢2局即胜'));
     p.append(sub);
 
     var big = el('div','vs-big');
     var pa = el('div','p'); var na = el('span','', ss[0]?nm(ss[0]):'待定'); na.style.fontWeight='800';
-    var sa = el('small','', ss[0] ? (ss[0].charAt(0)+'组'+(ss[0].charAt(1))+'号位') : '缺位');
+    var sa = el('small','', ss[0] ? (T.groupOf(ss[0])+'组'+T.seatOf(ss[0])+'号位') : '缺位');
     pa.append(na,sa);
     var vv = el('div','vs','VS');
     var pb = el('div','p'); var nb = el('span','', ss[1]?nm(ss[1]):'待定');
-    var sb = el('small','', ss[1] ? (ss[1].charAt(0)+'组'+(ss[1].charAt(1))+'号位') : '缺位');
+    var sb = el('small','', ss[1] ? (T.groupOf(ss[1])+'组'+T.seatOf(ss[1])+'号位') : '缺位');
     pb.append(nb,sb);
     big.append(pa,vv,pb);
     p.append(big);
@@ -1908,24 +2033,35 @@ button:active,.btn:active{filter:brightness(.97)}
 
   /* ---------- 渲染：名单 ---------- */
   function renderNames(){
-    var grid = $('#nameGrid'); grid.innerHTML = '';
-    T.GROUPS.forEach(function(g){
+    var grid = $('#nameGrid'); if (!grid) return;
+    T.bind(state);
+    grid.innerHTML = '';
+    if (!state.roster.length){
+      grid.append(el('div','hint2','还没有' + (SEX==='m'?'男单':'女单') + '名单：把名字一行一个粘到上面，点「导入名单」就自动分组。'));
+      renderRONames();
+      return;
+    }
+    T.PLAN.groups.forEach(function(gr){
       var ng = el('div','ng');
-      ng.append(el('div','gh', g + ' 组'));
-      [1,2,3,4].forEach(function(i){
-        var id = g+i;
+      ng.append(el('div','gh', gr.g + ' 组'));
+      for (var i=0;i<gr.size;i++){
+        var idx = gr.off + i;
         var inp = document.createElement('input');
         inp.type = 'text';
-        inp.placeholder = id + ' 待填';
-        inp.value = (state.names && state.names[id]) ? state.names[id] : '';
-        inp.oninput = function(){
-          state.names[id] = inp.value;
-          try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
-          if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
-          renderStats(); renderRank(); renderGroups(); renderBracket(); renderList();
-        };
+        inp.placeholder = gr.g + (i+1) + ' 待填';
+        inp.value = state.roster[idx] || '';
+        inp.setAttribute('data-idx', String(idx));
+        inp.oninput = (function(k){
+          return function(){
+            state.roster[k] = inp.value;
+            try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+            if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
+            T.bind(state);
+    renderStats(); renderRank(); renderGroups(); renderBracket(); renderList();
+          };
+        })(idx);
         ng.append(inp);
-      });
+      }
       grid.append(ng);
     });
     renderRONames();
@@ -1934,16 +2070,21 @@ button:active,.btn:active{filter:brightness(.97)}
   /* 只读端的名单（纯文字，不可编辑） */
   function renderRONames(){
     var grid = $('#roGrid'); if (!grid) return;
+    T.bind(state);
     grid.innerHTML = '';
-    T.GROUPS.forEach(function(g){
+    if (!state.roster.length){
+      grid.append(el('div','hint2','暂无' + (SEX==='m'?'男单':'女单') + '名单'));
+      return;
+    }
+    T.PLAN.groups.forEach(function(gr){
       var ng = el('div','ng');
-      ng.append(el('div','gh', g + ' 组'));
-      [1,2,3,4].forEach(function(i){
-        var id = g+i;
-        var nm = (state.names && state.names[id]) ? state.names[id] : '';
-        var d = el('div','ro-nm' + (nm ? '' : ' dim'), nm || '待定');
+      ng.append(el('div','gh', gr.g + ' 组'));
+      for (var i=0;i<gr.size;i++){
+        var id = gr.g + (i+1);
+        var nmx = (state.roster[gr.off+i] || '').trim();
+        var d = el('div','ro-nm' + (nmx ? '' : ' dim'), nmx || '待定');
         ng.append(d);
-      });
+      }
       grid.append(ng);
     });
   }
@@ -1954,6 +2095,7 @@ button:active,.btn:active{filter:brightness(.97)}
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
   function tickerSegments(){
     var segs = [];
+    segs.push('<b>' + (SEX==='m'?'男子单打':'女子单打') + '</b>');
     var sm = T.stageMap(state), champ = null;
     for (var cid in sm) if (sm[cid] === 'FIRST') champ = cid;
     if (champ) segs.push('<b>冠军</b> ' + esc(nm(champ)));
@@ -1972,7 +2114,7 @@ button:active,.btn:active{filter:brightness(.97)}
       var ss2 = nx.def.stage === 'group' ? [nx.def.a, nx.def.b] : T.koSides(nx.def, state);
       segs.push('下一场 ' + T.stageLabelOf(nx.def) + ' ' + esc(nm(ss2[0]) || '待定') + ' vs ' + esc(nm(ss2[1]) || '待定'));
     }
-    segs.push('已完赛 <b>' + T.doneCount(state) + ' / 64</b> 场');
+    segs.push('已完赛 <b>' + T.doneCount(state) + ' / ' + (T.totalCount(state)||0) + '</b> 场');
     return segs;
   }
   function renderTicker(){
@@ -1991,7 +2133,9 @@ button:active,.btn:active{filter:brightness(.97)}
   }
 
   function renderAll(){
+    T.bind(state);
     renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel(); renderTicker();
+    paintSexBar();
     if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); renderHist(); }
   }
 
@@ -2021,7 +2165,7 @@ button:active,.btn:active{filter:brightness(.97)}
       if (!ss[0] || !ss[1]) out.push({ t: T.stageLabelOf(k) + ' 已录成绩，但对手尚未产生', m: k.id });
     });
     T.KO.forEach(function(k){
-      if (k.stage !== 'r16') return;
+      if (k.stage !== 'qf') return;
       var ss = T.koSides(k, state);
       if (!ss[0] || !ss[1]) soft++;
     });
@@ -2043,7 +2187,7 @@ button:active,.btn:active{filter:brightness(.97)}
       box.append(row);
     });
     if (a.soft){
-      box.append(el('div', 'hint2', '· 还有 ' + a.soft + ' 场 16 强对手待小组赛打完（正常，出线后自动补齐）'));
+      box.append(el('div', 'hint2', '· 还有 ' + a.soft + ' 场 8 强对手待小组赛打完（正常，出线后自动补齐）'));
     }
   }
 
@@ -2058,7 +2202,9 @@ button:active,.btn:active{filter:brightness(.97)}
       var arr = readHist();
       if (arr.length && Date.now() - arr[0].ts < 60000) return;
       var pre = JSON.parse(preJson);
-      arr.unshift({ ts: Date.now(), done: T.doneCount(pre), data: pre });
+      var doneN = 0;
+      try { doneN = T.doneCount(pre[SEX] || pre.m || {res:{}}); } catch(e){}
+      arr.unshift({ ts: Date.now(), done: doneN, data: pre });
       if (arr.length > 24) arr = arr.slice(0, 24);
       localStorage.setItem(HKEY, JSON.stringify(arr));
     } catch(e){}
@@ -2077,8 +2223,8 @@ button:active,.btn:active{filter:brightness(.97)}
       row.append(el('span','lsum', (it.done || 0) + ' 场已完成'));
       var b = el('button','btn s','退回'); b.type='button';
       b.onclick = function(){
-        state = JSON.parse(JSON.stringify(it.data));
-        if (!state.names) state.names = T.defaultNames();
+        var snap = JSON.parse(JSON.stringify(it.data));
+        if (snap && snap.m && snap.w){ DB.m = norm(snap.m); DB.w = norm(snap.w); state = DB[SEX]; }
         persist(); renderNames(); renderHist();
         toast('已退回到 ' + hhmm(it.ts) + ' 的状态');
       };
@@ -2089,7 +2235,7 @@ button:active,.btn:active{filter:brightness(.97)}
   /* ---------- 分享图 ---------- */
   function makePoster(){
     var rows = T.rankRows(state).slice(0, 4);
-    var done = T.doneCount(state), champ = null;
+    var done = T.doneCount(state), champ = null, total = T.totalCount(state) || 1;
     var sm = T.stageMap(state);
     for (var id in sm) if (sm[id] === 'FIRST') champ = id;
     var cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1440;
@@ -2106,9 +2252,9 @@ button:active,.btn:active{filter:brightness(.97)}
     g.fillStyle = '#D9CDAE'; g.font = '500 32px ' + F;
     g.fillText('校园羽毛球 · 实时战报', 96, 158);
     g.fillStyle = '#F8F2E2'; g.font = '800 74px ' + F;
-    g.fillText('32 人单打排名', 96, 262);
+    g.fillText(state.roster.length + ' 人' + (SEX==='m'?'男子':'女子') + '单打排名', 96, 262);
     g.fillStyle = 'rgba(232,220,190,.55)'; g.font = '400 26px ' + F;
-    g.fillText('11.30 — 12.02 ｜ 64 场 ｜ 8 组小组赛 + 单败淘汰', 96, 312);
+    g.fillText('11.30 — 12.02 ｜ ' + total + ' 场 ｜ ' + T.PLAN.groups.length + ' 组小组赛 + 单败淘汰', 96, 312);
 
     var y = 440;
     if (champ){
@@ -2136,7 +2282,7 @@ button:active,.btn:active{filter:brightness(.97)}
     });
 
     // 三项统计
-    var sy = Math.max(y + 70, 940);    var stats = [['已完赛', done + ' / 64'], ['剩余', (64 - done) + ' 场'], ['参赛', '32 人']];
+    var sy = Math.max(y + 70, 940);    var stats = [['已完赛', done + ' / ' + total], ['剩余', (total - done) + ' 场'], ['参赛', state.roster.length + ' 人']];
     stats.forEach(function(s, i){
       var sx = 96 + i * 296;
       g.fillStyle = 'rgba(232,220,190,.5)'; g.font = '400 24px ' + F;
@@ -2148,7 +2294,7 @@ button:active,.btn:active{filter:brightness(.97)}
     // 进度条
     var py = Math.min(1180, sy + 180);
     g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(96, py, 888, 14);
-    g.fillStyle = '#E4C784'; g.fillRect(96, py, 888 * (done/64), 14);
+    g.fillStyle = '#E4C784'; g.fillRect(96, py, 888 * (done/total), 14);
 
     g.fillStyle = 'rgba(226,216,190,.45)'; g.font = '400 22px ' + F;
     g.fillText('本次更新 ' + (state.ts ? hhmm(state.ts) : '—') + ' ｜ jsy114514.github.io/badminton-live', 96, 1290);
@@ -2196,29 +2342,32 @@ button:active,.btn:active{filter:brightness(.97)}
   });
 
   /* ---------- 设置页按钮 ---------- */
+  /* ---------- 设置页按钮 ---------- */
   $('#btnBulk').onclick = function(){
     var lines = $('#bulk').value.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length; });
     if (!lines.length){ toast('先把名单粘进来'); return; }
     if (lines.length > 32) lines = lines.slice(0,32);
-    var i = 0;
-    T.GROUPS.forEach(function(g){ [1,2,3,4].forEach(function(k){ state.names[g+k] = lines[i] || ''; i++; }); });
-    persist(); renderNames(); toast('已导入 '+lines.length+' 个名字');
+    if (lines.length < 2){ toast('至少 2 个人才能编排'); return; }
+    DB[SEX] = state;
+    state.roster = lines;
+    persist(); renderNames(); renderAll();
+    toast('已导入' + (SEX==='m'?'男单':'女单') + ' ' + lines.length + ' 人，自动分 ' + T.PLAN.groups.length + ' 组');
   };
   $('#btnShuffle').onclick = function(){
-    var all = [];
-    T.GROUPS.forEach(function(g){ [1,2,3,4].forEach(function(k){ all.push(state.names[g+k] || ''); }); });
-    var has = all.some(function(x){ return x; });
+    var all = state.roster.slice();
+    var has = all.some(function(x){ return x && String(x).trim(); });
     if (!has){ toast('先填名字再打乱'); return; }
     if (Object.keys(state.res).length && !confirm('重新分组会打乱现有对阵，已录入的成绩将清空，确定吗？')) return;
     for (var i=all.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=all[i]; all[i]=all[j]; all[j]=t; }
-    var n=0;
-    T.GROUPS.forEach(function(g){ [1,2,3,4].forEach(function(k){ state.names[g+k]=all[n++]; }); });
+    state.roster = all;
     state.res = {};
+    state.fin = {};
     persist(); renderNames(); renderAll(); toast('已随机分组');
   };
   $('#btnShare').onclick = function(){
+    DB[SEX] = state;
     var base = location.origin + location.pathname;
-    var url = base + '?d=' + enc({ names:state.names, res:state.res, ts:Date.now() });
+    var url = base + '?d=' + enc({ m:DB.m, w:DB.w, ts:Date.now() });
     copy(url);
     toast('快照链接已复制，发群里即可');
     $('#backup').value = '';
@@ -2236,15 +2385,24 @@ button:active,.btn:active{filter:brightness(.97)}
     document.body.removeChild(ta);
   }
   $('#btnExport').onclick = function(){
-    $('#backup').value = enc(state);
+    DB[SEX] = state;
+    $('#backup').value = enc({ v:2, m:DB.m, w:DB.w });
     toast('已生成备份，复制这段即可');
   };
   function applyBackup(t){
     if (!t){ toast('先把备份内容粘贴进来'); return false; }
     try {
       var s = dec(t);
-      if (!s.names || !s.res) throw new Error('格式不对');
-      state = s; persist();
+      if (s && s.m && s.w){
+        DB.m = norm(s.m); DB.w = norm(s.w);
+        state = DB[SEX];
+      } else if (s && s.names && s.res){
+        DB[SEX] = legacyToState(s); state = DB[SEX];
+      } else if (s && s.roster && s.res){
+        DB[SEX] = norm(s);
+        state = DB[SEX];
+      } else throw new Error('格式不对');
+      persist();
       exitRO();
       renderNames(); renderAll();
       toast('已导入备份，这台设备现在是控制端');
@@ -2286,7 +2444,7 @@ button:active,.btn:active{filter:brightness(.97)}
     fetch(api + '?ref=main', { headers: ghHdr() })
       .then(function(r){ return r.ok ? r.json() : Promise.reject(new Error('读取失败 ' + r.status)); })
       .then(function(j){
-        var payload = JSON.stringify({ names: state.names, res: state.res, ts: Date.now() });
+        DB[SEX] = state; var payload = JSON.stringify({ m: DB.m, w: DB.w, ts: Date.now() });
         return fetch(api, {
           method: 'PUT',
           headers: ghHdr(),
@@ -2324,7 +2482,7 @@ button:active,.btn:active{filter:brightness(.97)}
   $('#btnImport').onclick = function(){ applyBackup($('#backup').value.trim()); };
   $('#btnTake').onclick = function(){ applyBackup($('#roBackup').value.trim()); };
   $('#btnPush').onclick = function(){
-    var data = { names: state.names, res: state.res, ts: Date.now() };
+    DB[SEX] = state; var data = { m: DB.m, w: DB.w, ts: Date.now() };
     var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2339,12 +2497,12 @@ button:active,.btn:active{filter:brightness(.97)}
   };
   $('#btnResetAll').onclick = function(){
     if (!confirm('名单和成绩都清空，回到初始状态？')) return;
-    state = T.blank(); state.names = T.defaultNames(); persist(); renderNames(); renderAll(); toast('已全部重置');
+    state = DB[SEX] = T.blank(); cur = null; persist(); renderNames(); renderAll(); toast('已重置本性别名单与成绩');
   };
   $('#btnYield').onclick = function(){
     if (!confirm('交还控制权？这台设备上的数据会被清掉，页面转为只读，之后只能看不能改。成绩和名单请先点“导出备份”留一份。')) return;
     try { localStorage.removeItem(KEY); } catch(e){}
-    state = T.blank(); state.names = T.defaultNames();
+    state = DB[SEX] = T.blank();
     liveTimer = 0;
     setRO('live');
     renderNames(); renderAll();
@@ -2439,22 +2597,71 @@ button:active,.btn:active{filter:brightness(.97)}
     if (sh) sh.textContent = '参赛名单';
   }
 
+  /* ---------- 性别切换条 ---------- */
+  function sexMeta(sx){
+    var st = DB[sx] || {};
+    var roster = st.roster || [], n = roster.length;
+    var g = n <= 8 ? 2 : (n <= 16 ? 4 : 8);
+    var top = n <= 16 ? 2 : 1, q = g * top;
+    var gm = 0;
+    for (var i=0;i<g;i++){
+      var base = Math.floor(n/g), extra = n % g;
+      var size = base + (i < extra ? 1 : 0);
+      if (size > 1) gm += size*(size-1)/2;
+    }
+    var total = n >= 2 ? gm + Math.max(0, q-1) + (q >= 4 ? 1 : 0) : 0;
+    var done = 0;
+    for (var id in (st.res||{})) if (st.res[id] && st.res[id].g) done++;
+    return n + ' 人 · ' + done + '/' + total + ' 场';
+  }
+  function paintSexBar(){
+    var bm = $('#sexM'), bw = $('#sexW');
+    if (!bm || !bw) return;
+    bm.setAttribute('aria-selected', SEX==='m' ? 'true':'false');
+    bw.setAttribute('aria-selected', SEX==='w' ? 'true':'false');
+    var mm = $('#sexMMeta'), wm = $('#sexWMeta');
+    if (mm) mm.textContent = sexMeta('m');
+    if (wm) wm.textContent = sexMeta('w');
+    var bs = $('#bulkSex'); if (bs) bs.textContent = SEX==='m' ? '男单' : '女单';
+    document.body.setAttribute('data-sex', SEX);
+  }
+  function bindSexBar(){
+    var bm = $('#sexM'), bw = $('#sexW');
+    if (bm) bm.onclick = function(){ if (SEX!=='m') setSex('m'); };
+    if (bw) bw.onclick = function(){ if (SEX!=='w') setSex('w'); };
+    paintSexBar();
+  }
+
   (function init(){
     var q = location.search;
-    var m = /[?&]d=([^&]+)/.exec(q);
-    if (m){
+    var sp0 = /[?&]sex=([mw])/.exec(q);
+    if (sp0) SEX = sp0[1];
+    else { try { var sx0 = localStorage.getItem('shuttle32-sex-v1'); if (sx0 === 'w' || sx0 === 'm') SEX = sx0; } catch(e){} }
+    var dm = /[?&]d=([^&]+)/.exec(q);
+    if (dm){
       try {
-        var s = dec(decodeURIComponent(m[1]));
-        if (s && s.res){
-          state = s;
-          if (!state.names) state.names = T.defaultNames();
+        var s = dec(decodeURIComponent(dm[1]));
+        if (s && s.m && s.w){
+          DB.m = norm(s.m); DB.w = norm(s.w);
+          state = DB[SEX];
           liveStamp = s.ts || 0;
           setRO('snapshot');
+          bindSexBar();
           renderAll();
-          var hs = /[#&]v=(\w+)/.exec(location.hash);
-          go(hs && ['rank','groups','bracket','queue','setup'].indexOf(hs[1]) >= 0 ? hs[1] : 'rank');
-          var wq0 = /[?&]who=([A-H][1-4])/.exec(q);
-          if (wq0 && state.names[wq0[1]] !== undefined) openPlayer(wq0[1]);
+          var hs0 = /[#&]v=(\w+)/.exec(location.hash);
+          go(hs0 && ['rank','groups','bracket','queue','setup'].indexOf(hs0[1]) >= 0 ? hs0[1] : 'rank');
+          var wq0 = /[?&]who=([A-H][1-8])/.exec(q);
+          if (wq0) openPlayer(wq0[1]);
+          return;
+        }
+        if (s && s.names && s.res){
+          DB.m = legacyToState(s); state = DB.m; liveStamp = s.ts || 0;
+          setRO('snapshot'); bindSexBar(); renderAll(); go('rank');
+          return;
+        }
+        if (s && s.roster && s.res){
+          DB.m = norm(s); state = DB.m; liveStamp = s.ts || 0;
+          setRO('snapshot'); bindSexBar(); renderAll(); go('rank');
           return;
         }
       } catch(e){}
@@ -2462,32 +2669,60 @@ button:active,.btn:active{filter:brightness(.97)}
     var hasLocal = false;
     try {
       var saved = localStorage.getItem(KEY);
-      if (saved){ var o = JSON.parse(saved); if (o && o.res){ state = o; if (!state.names) state.names = T.defaultNames(); hasLocal = true; } }
+      if (saved){
+        var o = JSON.parse(saved);
+        if (o && o.m && o.w){
+          DB.m = norm(o.m); DB.w = norm(o.w);
+          state = DB[SEX]; hasLocal = true;
+        }
+      }
+      if (!hasLocal){
+        var old = localStorage.getItem(OLDKEY);
+        if (old){
+          var o2 = JSON.parse(old);
+          if (o2 && o2.res){
+            var roster = [];
+            for (var gi=0; gi<8; gi++) for (var si=1; si<=4; si++){
+              var id = String.fromCharCode(65+gi) + si;
+              roster.push((o2.names && o2.names[id]) || '');
+            }
+            while (roster.length && !roster[roster.length-1]) roster.pop();
+            DB.m = { roster: roster, res:{}, fin:{}, ts: o2.ts || 0 };
+            hasLocal = true;
+          }
+        }
+      }
     } catch(e){}
+    var sp = /[?&]sex=([mw])/.exec(q);
+    if (sp) SEX = sp[1];
+    state = DB[SEX];
+    bindSexBar();
     renderAll();
-    prevSnap = JSON.stringify(state);
+    prevSnap = snapshot();
     var v = /[#&]v=(\w+)/.exec(location.hash) || /[?&]v=(\w+)/.exec(q);
     if (v && ['rank','groups','bracket','queue','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
     var mm = /[?&]m=([A-Za-z0-9\-]+)/.exec(q);
     if (mm && T.defOf(mm[1])) { cur = T.defOf(mm[1]); renderList(); renderPanel(); }
-    var wq = /[?&]who=([A-H][1-4])/.exec(q);
-    if (wq && state.names[wq[1]] !== undefined) openPlayer(wq[1]);
+    var wq = /[?&]who=([A-H][1-8])/.exec(q);
+    if (wq) openPlayer(wq[1]);
     if (!hasLocal && /^http/.test(location.protocol)) pullLive();
   })();
 
-  /* ---------- 线上数据：从同目录 data.json 读取，30 秒自动刷新 ---------- */
+  /* ---------- 线上数据：从同目录 data.json 读取，15 秒自动刷新 ---------- */
   var liveTimer = null;
   function pullLive(){
     var url = location.pathname.replace(/[^/]*$/, '') + 'data.json?t=' + Date.now();
     fetch(url, { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
-      if (!d || !d.res) return;
+      if (!d || !d.m || !d.w) return;
       var ts = d.ts || 0;
       if (!liveTimer){
         setRO('live');
       }
-      state = { names: d.names || T.defaultNames(), res: d.res, ts: ts };
+      DB.m = norm(d.m); DB.w = norm(d.w);
+      state = DB[SEX];
       liveStamp = ts || Date.now();
-      if (typeof prevSnap !== 'undefined') prevSnap = JSON.stringify(state);
+      prevSnap = snapshot();
+      paintSexBar();
       if (VIEWER) paintBanner();
       renderAll();
       if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
