@@ -891,7 +891,7 @@ body.big .sexbar button small{font-size:11px}
     <summary>审核台（老师）<span class="modbadge" id="modBadge">网关未开</span></summary>
     <div class="modwrap">
       <div class="modrow" id="relayRow" style="display:none">
-        <input id="relayCode" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="值守口令（和记分台那台一致）">
+        <input id="relayCode" type="password" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="值守口令（和记分台那台一致）">
         <button class="modmini" type="button" id="relayBtn">在这台设备值守</button>
       </div>
       <div class="modrow">
@@ -935,7 +935,7 @@ body.big .sexbar button small{font-size:11px}
       <button class="btn" type="button" id="roleBtn">我是裁判</button>
       <span class="roleok" id="roleOk" style="display:none"></span>
       <div class="rolebox" id="roleBox" style="display:none">
-        <input id="refCodeIn" maxlength="6" placeholder="裁判口令（6 位数字）" inputmode="numeric" autocomplete="off">
+        <input id="refCodeIn" type="password" maxlength="6" placeholder="裁判口令（6 位数字）" inputmode="numeric" autocomplete="off">
         <button class="btn p" type="button" id="refCodeSave">启用</button>
       </div>
     </div>
@@ -3819,7 +3819,11 @@ body.big .sexbar button small{font-size:11px}
   function mid(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   /* ---------- 身份：管理（记分台）/ 裁判（口令签名）/ 普通 ---------- */
-  function refCode(){ return ls('shuttle32-chat-refcode', ''); }
+  function refCode(){
+    /* 本标签页手填的口令优先，且只活在 sessionStorage：同源的观战页永远读不到记分台那台的口令 */
+    try { var s = sessionStorage.getItem('shuttle32-chat-refcode'); if (s) return s; } catch(e){}
+    return ls('shuttle32-chat-refcode', '');
+  }
   function refOn(){
     try { return sessionStorage.getItem('shuttle32-chat-refon') === '1'; } catch(e){ return false; }
   }
@@ -4003,6 +4007,9 @@ body.big .sexbar button small{font-size:11px}
   var gate = isDesk && ls('shuttle32-chat-gate', '1') !== '0';
   /* relay：本机是否在代转审核。记分台默认开；只读端（手机/平板）可单独开启当值守站 */
   var relay = gate || ls('shuttle32-chat-relay', '0') === '1';
+  /* 值守端靠手填口令验签：口令只在 sessionStorage，页面被系统回收后要重填，否则拦下所有裁判消息 */
+  var relayNeedCode = relay && !gate && !refCode();
+  if (relayNeedCode) relay = false;
   if (relay && !gate) document.body.classList.add('relayon');
   var manual = ls('shuttle32-chat-manual', '0') === '1';
   var inSeen = {}, inLast = 0, inBusy = false, inFail = 0;
@@ -4093,13 +4100,14 @@ body.big .sexbar button small{font-size:11px}
     if (modOn) modOn.checked = !!relay;
     if (relayRow) relayRow.style.display = isDesk ? 'none' : '';
     if (refCodeNewBtn) refCodeNewBtn.style.display = isDesk ? '' : 'none';
-    if (relayBtn) relayBtn.textContent = relay ? '停止值守' : '在这台设备值守';
+    if (relayBtn) relayBtn.textContent = relay ? '停止值守' : ((!isDesk && ls('shuttle32-chat-relay', '0') === '1') ? '重填口令再值守' : '在这台设备值守');
     modBox.classList.toggle('idle', !isDesk && !relay);
     var sm = modBox.querySelector('summary');
     if (sm && sm.childNodes[0]) sm.childNodes[0].nodeValue = isDesk ? '审核台（老师）' : '值守审核';
     if (modManual) modManual.checked = !!manual;
     if (modStat) modStat.textContent = '待审 ' + pend.length + ' · 拦截 ' + logs.length;
-    if (refCodeShow) refCodeShow.textContent = refCode() || '——';
+    if (refCodeShow) refCodeShow.textContent = isDesk ? (refCode() || '——') : (refCode() ? '••••••' : '由记分台生成');
+    if (refCodeCopyBtn) refCodeCopyBtn.style.display = isDesk ? '' : 'none';
     if (modPendTitle) modPendTitle.textContent = '待审队列（' + pend.length + ' 条）';
     if (modPending){
       modPending.innerHTML = '';
@@ -4310,7 +4318,7 @@ body.big .sexbar button small{font-size:11px}
     refCodeSaveBtn.onclick = function(){
       var v = (refCodeIn.value || '').replace(/\D/g, '').slice(0, 6);
       if (v.length !== 6){ note('口令是 6 位数字，问一下记分台'); return; }
-      ss('shuttle32-chat-refcode', v);
+      try { sessionStorage.setItem('shuttle32-chat-refcode', v); } catch(e){}
       setRefOn(true);
       if (roleBox) roleBox.style.display = 'none';
       paintRole();
@@ -4399,7 +4407,7 @@ body.big .sexbar button small{font-size:11px}
         if (relayCode) relayCode.focus();
         return;
       }
-      ss('shuttle32-chat-refcode', v);
+      try { sessionStorage.setItem('shuttle32-chat-refcode', v); } catch(e){}
       relay = true;
       ss('shuttle32-chat-relay', '1');
       document.body.classList.add('relayon');
