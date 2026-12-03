@@ -617,7 +617,32 @@ button:active,.btn:active{filter:brightness(.97)}
   .champ .who .n{font-size:21px}
   .toast{left:12px;right:12px;transform:translateY(16px);text-align:center;border-radius:16px}
   .toast.on{transform:none}
+  /* 聊天页：整屏留给消息，列表自己滚；键盘弹起时高度按 visualViewport 重算 */
+  #p-chat .sec-h{margin:0 0 6px}
+  #p-chat .sec-h h2{font-size:14.5px}
+  #p-chat .sec-h .hint{display:none}
+  #p-chat .chatwrap{height:var(--chatH,72vh);display:flex;flex-direction:column;min-height:0;padding:8px}
+  #p-chat .chatfilter{flex:0 0 auto;margin-bottom:8px}
+  #p-chat .chatlist{flex:1 1 auto;max-height:none;min-height:0;padding-right:2px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #p-chat .chatrow{flex:0 0 auto;margin-top:8px}
+  #p-chat .chatstat{flex:0 0 auto;margin-top:6px}
+  #p-chat .chatrole{flex-wrap:wrap}
+  /* 展开审核台时不抢满屏，但仍保留可滚动的高度 */
+  #p-chat .modbox[open] ~ .chatwrap{height:auto}
+  #p-chat .modbox[open] ~ .chatwrap .chatlist{flex:0 1 auto;max-height:36vh;min-height:150px}
+  /* 手机上打开讨论页时，把顶部品牌条压薄、收起竖排的男女切换，腾出的高度全给消息 */
+  body.pchat .top{padding:7px 12px}
+  body.pchat .top .hud{display:none}
+  body.pchat .sexbar{display:none}
+  body.pchat .brand .mark{width:32px;height:32px;flex:0 0 32px;font-size:15px;border-radius:10px}
+  body.pchat .brand-txt .t2{display:none}
   body.big .stats{grid-template-columns:repeat(2,1fr)}
+}
+/* 横屏手机高度太矮，硬撑满屏反而挤掉输入框，这里退回可滚动的列表 */
+@media (max-width:900px) and (max-height:540px){
+  /* 横屏矮屏：不要硬撑满屏，交给 fitChatH 按可视高度算，这里只保底和再省一点头 */
+  #p-chat .sec-h{display:none}
+  #p-chat .chatlist{min-height:96px}
 }
 @media (hover:none){
   .lit{background-image:none!important}
@@ -2931,6 +2956,25 @@ body.big .sexbar button small{font-size:11px}
     if (page === 'entry') { renderList(); renderPanel(); }
     try { history.replaceState(null, '', '#v=' + page); } catch(e){}
     window.scrollTo({ top:0, behavior:'smooth' });
+    if (page === 'chat'){ setTimeout(fitChatH, 70); setTimeout(fitChatH, 420); }
+    try { document.body.classList.toggle('pchat', page === 'chat'); } catch(e){}
+  }
+  /* 手机端聊天区高度按实际可视区算：键盘弹起时列表跟着缩，输入框不会被顶到屏幕外，
+     也不会因为只给了 46vh 而只能看见两三条 */
+  function fitChatH(){
+    var pg = document.getElementById('p-chat'); if (!pg) return;
+    if (!pg.classList.contains('on')) return;
+    var wrap = pg.querySelector('.chatwrap'); if (!wrap) return;
+    var vv = window.visualViewport;
+    var vh = (vv && vv.height) ? vv.height : window.innerHeight;
+    var top = wrap.getBoundingClientRect().top;
+    var h = vh - (top > 0 ? top : 0) - 10;
+    pg.style.setProperty('--chatH', Math.max(240, Math.round(h)) + 'px');
+  }
+  window.addEventListener('resize', function(){ setTimeout(fitChatH, 90); });
+  window.addEventListener('orientationchange', function(){ setTimeout(fitChatH, 260); });
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', function(){ setTimeout(fitChatH, 90); });
   }
   document.querySelectorAll('#nav button').forEach(function(b){
     b.addEventListener('click', function(){ stopReel(); go(b.getAttribute('data-page')); });
@@ -4113,8 +4157,12 @@ body.big .sexbar button small{font-size:11px}
   var myIds = {};
   try { myIds = JSON.parse(ls('shuttle32-chat-mine', '{}')) || {}; } catch(e){ myIds = {}; }
 
+  var stickBottom = true;   /* 只有本来就在底部（或自己刚发）才自动跟到底，否则会把人正在看的历史拽走 */
   function render(){
     var frag = document.createDocumentFragment(), shown = 0;
+    var list0 = document.getElementById('chatList');
+    var keepTop = 0;
+    if (list0){ keepTop = list0.scrollTop; stickBottom = (list0.scrollHeight - list0.scrollTop - list0.clientHeight) < 80; }
     for (var i = 0; i < order.length; i++){
       var id = order[i], o = store[id];
       if (!o || o.hidden) continue;
@@ -4160,7 +4208,8 @@ body.big .sexbar button small{font-size:11px}
     }
     list.innerHTML = '';
     list.append(frag);
-    list.scrollTop = list.scrollHeight;
+    if (stickBottom) list.scrollTop = list.scrollHeight;
+    else list.scrollTop = keepTop;   /* 清空会归零，翻历史时要还原位置 */
   }
 
   function status(){
@@ -4488,8 +4537,10 @@ body.big .sexbar button small{font-size:11px}
       if (id){
         myIds[id] = 1;
         try { ss('shuttle32-chat-mine', JSON.stringify(myIds)); } catch(e){}
+        stickBottom = true;   /* 自己发的一定跟到底 */
         take({ id: id, n: nm, m: m, t: t, role: role });
         render();
+        try { var cl = document.getElementById('chatList'); if (cl) cl.scrollTop = cl.scrollHeight; } catch(e){}
       }
       ss('shuttle32-chat-last', String(Date.now()));
       if (typed) ss('shuttle32-chat-name', nm); else { try{ localStorage.removeItem('shuttle32-chat-name'); }catch(e){} }
