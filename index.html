@@ -908,7 +908,7 @@ body.big .sexbar button small{font-size:11px}
         <button class="btn" type="button" id="modSave">保存词表</button>
       </div>
       <div class="modrow">
-        <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" title="点一下才显示，8 秒后自动盖住" style="color:#E4C784;letter-spacing:1px;cursor:pointer;border-bottom:1px dashed rgba(228,199,132,.45)">••••••</b></span>
+        <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" title="不显示明文，发给裁判请点复制" style="color:#E4C784;letter-spacing:1px">••••••</b></span>
         <button class="modmini" type="button" id="refCodeCopy">复制</button>
         <button class="modmini" type="button" id="refCodeNew">换一个</button>
       </div>
@@ -1067,6 +1067,10 @@ body.big .sexbar button small{font-size:11px}
     <textarea id="roBackup" style="min-height:96px" placeholder="粘贴备份内容……"></textarea>
     <div class="row">
       <button class="btn p" type="button" id="btnTake">导入并接管记分</button>
+      <button class="btn" type="button" id="btnTakeLive">从线上最新数据接管</button>
+    </div>
+    <div class="row">
+      <button class="btn" type="button" id="btnForceDesk" style="font-size:12px">本机重新变回记分台（清空只读状态）</button>
     </div>
   </details>
 </section>
@@ -3205,6 +3209,21 @@ body.big .sexbar button small{font-size:11px}
       .catch(function(e){ toast('拉取失败：' + (e && e.message ? e.message : '网络不通') + '，可改用「从文件恢复」'); })
       .then(function(){ pullBtn.disabled = false; });
   };
+  var takeLiveBtn = document.getElementById('btnTakeLive');
+  if (takeLiveBtn) takeLiveBtn.onclick = function(){
+    var pb = document.getElementById('btnPull');
+    if (pb){ pb.click(); return; }
+    toast('这台设备没有线上接管入口，请用上面的备份导入');
+  };
+  var forceDeskBtn = document.getElementById('btnForceDesk');
+  if (forceDeskBtn) forceDeskBtn.onclick = function(){
+    if (!confirm('把本机改回记分台？只读状态会被清掉，本机现有的名单和成绩是空的，之后要自己录或导入备份。')) return;
+    exitRO();
+    DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX] = T.blank(); cur = null;
+    undoStack = []; prevSnap = snapshot();
+    persist(); renderNames(); renderAll(); go('setup');
+    toast('这台设备已变回记分台，可以录名单了');
+  };
 
   var fileIn = document.getElementById('fileIn');
   var loadFileBtn = document.getElementById('btnLoadFile');
@@ -3240,6 +3259,11 @@ body.big .sexbar button small{font-size:11px}
   /* 从只读端接管为控制端 */
   function exitRO(){
     VIEWER = false;
+    try { localStorage.removeItem('shuttle32-ro'); } catch(e){}
+    try {
+      var U = new URL(location.href);
+      if (U.searchParams.get('ro') === '1'){ U.searchParams.delete('ro'); history.replaceState(null, '', U.toString()); }
+    } catch(e){}
     document.body.classList.remove('ro');
     var nb = document.querySelector('#nav button[data-page="entry"]');
     if (nb) nb.style.display = '';
@@ -3408,9 +3432,18 @@ body.big .sexbar button small{font-size:11px}
     state = DB[SEX] = T.blank();
     if (liveTimer){ clearInterval(liveTimer); liveTimer = null; }
     setRO('live');
+    /* 交还后本机保持只读：记住状态并把 ro=1 写进地址，刷新不会又变回控制端 */
+    try { localStorage.setItem('shuttle32-ro', '1'); } catch(e){}
+    try {
+      var U2 = new URL(location.href);
+      U2.searchParams.set('ro', '1');
+      history.replaceState(null, '', U2.toString());
+    } catch(e){
+      try { location.replace(location.pathname + '?ro=1' + location.hash); } catch(e2){}
+    }
     renderNames(); renderAll();
     go('rank');
-    toast('已交还控制权，本机转为只读');
+    toast('已交还控制权，本机转为只读（刷新也还是只读）');
     pullLive();
   };
   /* ---------- 大屏轮播 ---------- */
@@ -3630,6 +3663,15 @@ body.big .sexbar button small{font-size:11px}
     if (mm && T.defOf(mm[1])) { cur = T.defOf(mm[1]); renderList(); renderPanel(); }
     var wq = /[?&]who=([A-H][1-8])/.exec(q);
     if (wq) openPlayer(wq[1]);
+    /* 交还过控制权：刷新、重开窗口都保持只读，不会再变回记分台 */
+    var ro0 = false;
+    try { ro0 = localStorage.getItem('shuttle32-ro') === '1'; } catch(e){}
+    if (/[?&]ro=1/.test(q)) ro0 = true;
+    if (ro0){
+      setRO('live');
+      go('rank');
+      renderAll();
+    }
     if (/^http/.test(location.protocol) && (!hasLocal || !TOKEN)) pullLive();
   })();
 
@@ -3770,7 +3812,8 @@ body.big .sexbar button small{font-size:11px}
   var hint   = document.getElementById('chatHint');
 
   var IS_RO = document.body.classList.contains('ro') ||
-              /[?&]d=/.test(location.search) || /[?&]ro=1/.test(location.search);
+              /[?&]d=/.test(location.search) || /[?&]ro=1/.test(location.search) ||
+              (function(){ try { return localStorage.getItem('shuttle32-ro') === '1'; } catch(e){ return false; } })();
   if (IS_RO) document.body.classList.add('ro');
 
   /* ---------- 存储 ---------- */
@@ -4014,7 +4057,6 @@ body.big .sexbar button small{font-size:11px}
   var manual = ls('shuttle32-chat-manual', '0') === '1';
   var inSeen = {}, inLast = 0, inBusy = false, inFail = 0;
   var pend = [], logs = [];
-  var codePeek = false, codePeekTimer = null;
   try { pend = JSON.parse(ls('shuttle32-chat-pend', '[]')) || []; } catch(e){ pend = []; }
   try { logs = JSON.parse(ls('shuttle32-chat-logs', '[]')) || []; } catch(e){ logs = []; }
   var audited = {};
@@ -4108,9 +4150,8 @@ body.big .sexbar button small{font-size:11px}
     if (modManual) modManual.checked = !!manual;
     if (modStat) modStat.textContent = '待审 ' + pend.length + ' · 拦截 ' + logs.length;
     if (refCodeShow){
-      /* 口令默认盖住：投屏窗口也是控制端身份，亮着明文等于全场都看见 */
-      if (isDesk && codePeek && refCode()) refCodeShow.textContent = refCode();
-      else refCodeShow.textContent = refCode() ? '••••••' : (isDesk ? '——' : '由记分台生成');
+      /* 口令在屏幕上永不出现明文：要发给裁判就用「复制」，粘到微信里给对方看 */
+      refCodeShow.textContent = isDesk ? (refCode() ? '已设置' : '未设置') : '由记分台生成';
     }
     if (refCodeCopyBtn) refCodeCopyBtn.style.display = isDesk ? '' : 'none';
     if (modPendTitle) modPendTitle.textContent = '待审队列（' + pend.length + ' 条）';
@@ -4351,19 +4392,12 @@ body.big .sexbar button small{font-size:11px}
       paintMod();
       note('裁判口令已更换，原来的裁判要重新输入');
     };
-    if (refCodeShow) refCodeShow.onclick = function(){
-      if (!isDesk){ note('口令只有记分台能看，问一下老师'); return; }
-      if (!refCode()){ note('口令还没生成，刷新一下'); return; }
-      codePeek = true; paintMod();
-      if (codePeekTimer) clearTimeout(codePeekTimer);
-      codePeekTimer = setTimeout(function(){ codePeek = false; paintMod(); }, 8000);
-    };
     if (refCodeCopyBtn) refCodeCopyBtn.onclick = function(){
       var c = refCode();
       if (!c){ note('口令还没生成，刷新一下'); return; }
       if (navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(c).then(function(){ note('口令 ' + c + ' 已复制'); }, function(){ note('口令是 ' + c); });
-      } else note('口令是 ' + c);
+        navigator.clipboard.writeText(c).then(function(){ note('口令已复制，粘到微信发给裁判就行'); }, function(){ note('复制被拦了，请允许剪贴板权限'); });
+      } else note('这个浏览器不让复制，换 Edge 试');
     };
     if (pendAllBtn) pendAllBtn.onclick = function(){
       if (!pend.length){ note('没有待审消息'); return; }
