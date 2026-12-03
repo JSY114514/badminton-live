@@ -3471,14 +3471,16 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 词库 ---------- */
   var BAD = [
-    /(傻逼|煞笔|cnmb|nmsl|操你|草泥马|去死|贱人|婊子|杂种|废物点心|滚出去)/i,
-    /(约炮|裸聊|一夜情|成人片|黄片|色情|招嫖|嫖娼|开房)/,
+    /(傻逼|煞笔|cnmb|nmsl|操你(?!们)|草泥马|去死|贱人|婊子|杂种(?!优势)|废物(?!桶|回收|利用|分类|处理)|滚出去(?!了))/i,
+    /(约炮|裸聊|一夜情|成人片|黄片|色情(?!况)|招嫖|嫖娼|开房)/,
     /(赌球|博彩|棋牌|网赚|刷单|返利|兼职日结|代考|代写|代做|套现|高利贷)/,
-    /(加(我|微信|vx|薇)|扫(码|二维码)|进群|群号|私聊|加个好友)/i,
+    /(加(个|下)?(微信|vx|薇|好友|私聊)|加我(?!一|们|个|吧|呗|啊|呀|的|了)|扫(码|二维码)(?![签报])|进群|群号|私聊)/i,
     /(http|https|www\.|\.com|\.cn|\.net|\.xyz|\.top)/i,
-    /(9{5,}|1{6,}|\d{8,})/,
-    /(台独|港独|疆独|藏独)/
+    /(台独(?!唱|舞|奏|演|白)|港独|疆独|藏独)/
   ];
+  /* 号码：紧排的长串才算，带空格/连字符/冒号的比分不算 */
+  var NUM_LOOSE = /(9{5,}|1{6,})/;
+  var NUM_RAW = /\d{8,}/;
   function norm(s){
     return String(s || '')
       .replace(/[\uFF01-\uFF5E]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 65248); })
@@ -3494,6 +3496,7 @@ body.big .sexbar button small{font-size:11px}
   function blocked(s){
     var small = norm(s), rawS = String(s || '').toLowerCase();
     for (var i = 0; i < BAD.length; i++){ if (BAD[i].test(small) || BAD[i].test(rawS)) return true; }
+    if (NUM_LOOSE.test(small) || NUM_RAW.test(rawS)) return true;
     var ex = words();
     for (var j = 0; j < ex.length; j++){ if (small.indexOf(ex[j]) >= 0) return true; }
     return false;
@@ -3593,8 +3596,8 @@ body.big .sexbar button small{font-size:11px}
     if (hit) render();
   }
 
-  function pollOut(){
-    if (outBusy) return;
+  function pollOut(cb){
+    if (outBusy) { if (cb) setTimeout(cb, 500); return; }
     outBusy = true;
     var since = outLast ? String(outLast) : 'all';
     var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 14000);
@@ -3624,7 +3627,7 @@ body.big .sexbar button small{font-size:11px}
         outFail++;
         note('讨论区连接不稳，' + (outFail > 2 ? '60 秒后重试' : '稍后自动重试'));
       })
-      .then(function(){ clearTimeout(tid); outBusy = false; });
+      .then(function(){ clearTimeout(tid); outBusy = false; if (cb) cb(); });
   }
 
   function del(ids){
@@ -3646,7 +3649,7 @@ body.big .sexbar button small{font-size:11px}
   try { logs = JSON.parse(ls('shuttle32-chat-logs', '[]')) || []; } catch(e){ logs = []; }
   var audited = {};
   try { audited = JSON.parse(ls('shuttle32-chat-audited', '{}')) || {}; } catch(e){ audited = {}; }
-  var lastByNick = {};
+  var lastByNick = {}, recent = [];
 
   function saveAudited(){
     var ks = Object.keys(audited);
@@ -3678,13 +3681,20 @@ body.big .sexbar button small{font-size:11px}
     if (!m) return { ok: false, why: '空消息' };
     if (Array.from(m).length > 60) return { ok: false, why: '超过 60 字' };
     if (blocked(nm) || blocked(m)) return { ok: false, why: '命中屏蔽词' };
+    var t = ts || nowSec();
     var k = nm + '|' + norm(m);
     var lastT = lastByNick[k] || 0;
-    if (ts && lastT && Math.abs(ts - lastT) < 20) return { ok: false, why: '重复刷屏' };
-    var ownT = lastByNick['@' + nm] || 0;
-    if (ts && ownT && Math.abs(ts - ownT) < 8) return { ok: false, why: '发得太快' };
-    lastByNick[k] = ts || nowSec();
-    lastByNick['@' + nm] = ts || nowSec();
+    if (lastT && Math.abs(t - lastT) < 30) return { ok: false, why: '同一句重复发' };
+    if (nm !== '匿名观众'){
+      var ownT = lastByNick['@' + nm] || 0;
+      if (ownT && Math.abs(t - ownT) < 3) return { ok: false, why: '发得太快' };
+    } else {
+      recent = recent.filter(function(x){ return t - x < 10; });
+      if (recent.length >= 4) return { ok: false, why: '短时间内发太多' };
+      recent.push(t);
+    }
+    lastByNick[k] = t;
+    lastByNick['@' + nm] = t;
     return { ok: true, why: '' };
   }
 
@@ -3770,8 +3780,8 @@ body.big .sexbar button small{font-size:11px}
     }
   }
 
-  function pollIn(){
-    if (!gate || inBusy) return;
+  function pollIn(cb){
+    if (!gate || inBusy) { if (cb) setTimeout(cb, 800); return; }
     inBusy = true;
     var since = inLast ? String(inLast) : String(nowSec() - 1800);
     var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 14000);
@@ -3806,7 +3816,7 @@ body.big .sexbar button small{font-size:11px}
         status();
       })
       .catch(function(){ inFail++; })
-      .then(function(){ clearTimeout(tid); inBusy = false; });
+      .then(function(){ clearTimeout(tid); inBusy = false; if (cb) cb(); });
   }
 
   /* ---------- 发送 ---------- */
@@ -3893,13 +3903,24 @@ body.big .sexbar button small{font-size:11px}
     : '你是记分台：同学发的消息由你放行，随时可以删';
 
   /* ---------- 启动 ---------- */
-  function tickOut(){ if (!document.hidden) pollOut(); }
-  function tickIn(){ if (!document.hidden && gate) pollIn(); }
+  function loopOut(){
+    if (document.hidden){ setTimeout(loopOut, 10000); return; }
+    pollOut(function(){
+      var d = outFail ? Math.min(90000, 15000 * outFail) : 20000;
+      setTimeout(loopOut, d);
+    });
+  }
+  function loopIn(){
+    if (!gate){ setTimeout(loopIn, 15000); return; }
+    if (document.hidden){ setTimeout(loopIn, 12000); return; }
+    pollIn(function(){
+      var d = inFail ? Math.min(60000, 6000 * inFail * 2) : 6000;
+      setTimeout(loopIn, d);
+    });
+  }
 
-  pollOut();
-  if (gate) pollIn();
-  setInterval(tickOut, 20000);
-  setInterval(tickIn, 6000);
+  loopOut();
+  if (gate) loopIn(); else setTimeout(loopIn, 15000);
   document.addEventListener('visibilitychange', function(){
     if (!document.hidden){ pollOut(); if (gate) pollIn(); }
   });
