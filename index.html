@@ -624,7 +624,13 @@ button:active,.btn:active{filter:brightness(.97)}
   #p-chat .chatwrap{height:var(--chatH,72vh);display:flex;flex-direction:column;min-height:0;padding:8px}
   #p-chat .chatfilter{flex:0 0 auto;margin-bottom:8px}
   #p-chat .chatlist{flex:1 1 auto;max-height:none;min-height:0;padding-right:2px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-  #p-chat .chatrow{flex:0 0 auto;margin-top:8px}
+  #p-chat .chatrow{flex:0 0 auto;margin-top:8px;display:grid;grid-template-columns:1fr auto;grid-template-areas:"msg msg" "name send";gap:6px;align-items:center}
+  /* 消息框独占一整行：手机上打完一句能一眼看全，不会横向滚动把前面的字挤出去 */
+  #p-chat .chatrow #chatMsg{grid-area:msg;flex:none;width:100%;min-width:0}
+  #p-chat .chatrow #chatName{grid-area:name;flex:none;width:100%;min-width:0}
+  #p-chat .chatrow #chatSend{grid-area:send;white-space:nowrap}
+  /* 字号提到 16px：iOS 聚焦时不再自动放大页面（放大后只能看到输入框一截，后面打的就看不见了） */
+  #p-chat .chatrow input,#p-chat .chatrow textarea{font-size:16px;line-height:1.35;padding:10px 11px}
   #p-chat .chatstat{flex:0 0 auto;margin-top:6px}
   #p-chat .chatrole{flex-wrap:wrap}
   /* 展开审核台时不抢满屏，但仍保留可滚动的高度 */
@@ -643,6 +649,10 @@ button:active,.btn:active{filter:brightness(.97)}
   /* 横屏矮屏：不要硬撑满屏，交给 fitChatH 按可视高度算，这里只保底和再省一点头 */
   #p-chat .sec-h{display:none}
   #p-chat .chatlist{min-height:96px}
+  /* 横屏宽度够，输入区回到一行，不再多占一行高度 */
+  #p-chat .chatrow{display:flex;gap:8px}
+  #p-chat .chatrow #chatName{flex:0 0 88px;width:auto}
+  #p-chat .chatrow #chatMsg{flex:1 1 auto;width:auto}
 }
 @media (hover:none){
   .lit{background-image:none!important}
@@ -688,10 +698,10 @@ button:active,.btn:active{filter:brightness(.97)}
 .cbub{background:rgba(255,255,255,.84);border:1px solid rgba(6,36,30,.10);color:#1D3A33;border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.65;word-break:break-word}
 .cmsg.me .cbub{background:linear-gradient(150deg,#FFF3D6,#EFD79B);border-color:rgba(228,199,132,.7);color:#3B2E10}
 .chatrow{display:flex;gap:8px;margin-top:12px;align-items:center}
-.chatrow input{border:1px solid rgba(6,36,30,.14);border-radius:10px;padding:9px 11px;font-size:12.5px;background:rgba(255,255,255,.85);font-family:inherit;color:var(--ink)}
-.chatrow input:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px rgba(30,138,117,.16)}
+.chatrow input,.chatrow textarea{border:1px solid rgba(6,36,30,.14);border-radius:10px;padding:9px 11px;font-size:12.5px;background:rgba(255,255,255,.85);font-family:inherit;color:var(--ink)}
+.chatrow input:focus,.chatrow textarea:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px rgba(30,138,117,.16)}
 .chatrow #chatName{flex:0 0 96px}
-.chatrow #chatMsg{flex:1;min-width:0}
+.chatrow #chatMsg{flex:1;min-width:0;resize:none;overflow-y:auto;line-height:1.45;display:block;box-sizing:border-box;height:44px;min-height:44px;max-height:150px}
 .chatstat{font-size:10.5px;color:#6C7975;margin-top:8px;letter-spacing:.3px}
 .chatrole{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 .chatrole .btn{padding:6px 12px;font-size:11.5px}
@@ -959,7 +969,7 @@ body.big .sexbar button small{font-size:11px}
     <div class="chatlist" id="chatList"><div class="chatem" id="chatEmpty">还没有通过审核的发言。</div></div>
     <div class="chatrow">
       <input id="chatName" maxlength="8" placeholder="昵称（选填）" autocomplete="off">
-      <input id="chatMsg" maxlength="60" placeholder="给场上的同学喊两句…" autocomplete="off">
+      <textarea id="chatMsg" rows="1" maxlength="60" placeholder="给场上的同学喊两句…" autocomplete="off" enterkeyhint="send"></textarea>
       <button class="btn p" type="button" id="chatSend">发送</button>
     </div>
     <div class="chatrole" id="chatRole">
@@ -4545,6 +4555,7 @@ body.big .sexbar button small{font-size:11px}
       ss('shuttle32-chat-last', String(Date.now()));
       if (typed) ss('shuttle32-chat-name', nm); else { try{ localStorage.removeItem('shuttle32-chat-name'); }catch(e){} }
       msgIn.value = '';
+      try { if (msgIn.tagName === 'TEXTAREA'){ msgIn.style.height = '44px'; } } catch(e){}
       note(gate ? '已发出' : (role === 'ref' ? '已提交（裁判）' : '已提交，等记分台放行后显示'));
       if (gate) pollOut();
     };
@@ -4634,6 +4645,15 @@ body.big .sexbar button small{font-size:11px}
     });
   }
   if (msgIn) msgIn.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); send(); } });
+  /* 输入框随内容长高（最多约 5 行）：手机上打完一段能整段看到，不用横向拖着找前面几个字 */
+  function growMsg(){
+    if (!msgIn || msgIn.tagName !== 'TEXTAREA') return;
+    if (!msgIn.value){ msgIn.style.height = '44px'; return; }   /* 空的时候直接回单行，别去读还残留着的 scrollHeight */
+    msgIn.style.height = '1px';            /* 先压到最小，才读得到真实内容高度 */
+    var h = msgIn.scrollHeight;
+    msgIn.style.height = Math.max(44, Math.min(h, 150)) + 'px';
+  }
+  if (msgIn && msgIn.tagName === 'TEXTAREA') msgIn.addEventListener('input', growMsg);
 
   if (modBox){
     /* 只读端也绑定这套控件，但只放出「值守」那一行；口令由记分台生成，这里不自动生成 */
