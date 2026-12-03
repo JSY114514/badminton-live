@@ -1703,7 +1703,8 @@ body.big .sexbar button small{font-size:11px}
     state = DB[SEX];
     T.bind(state);
     if (cur && !T.defOf(cur.id)) cur = null;
-    renderAll();
+    quietRender = true;
+    try { renderAll(); } finally { quietRender = false; }
     flashSync();
   }
   window.addEventListener('storage', function(e){
@@ -1825,6 +1826,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 渲染：概览 ---------- */
   function renderStats(){
+    T.bind(state);
     var done = T.doneCount(state), total = T.totalCount(state);
     $('#doneNum').textContent = done;
     var chipTotal = $('#doneTotal'); if (chipTotal) chipTotal.textContent = ' / ' + total + ' 场';
@@ -1882,6 +1884,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 渲染：排名 ---------- */
   function renderRank(){
+    T.bind(state);
     var tb = $('#rankBody'); tb.innerHTML = '';    var rows = T.rankRows(state);
     var host = $('#onboard');
     host.innerHTML = '';
@@ -2308,6 +2311,7 @@ body.big .sexbar button small{font-size:11px}
   }
 
   function renderQueue(){
+    T.bind(state);
     var body = $('#queueBox');
     if (!body) return;
     body.innerHTML = '';
@@ -2362,6 +2366,7 @@ body.big .sexbar button small{font-size:11px}
     return out;
   }
   function renderList(){
+    T.bind(state);
     var box = $('#matchList'); box.innerHTML = '';
     if (!state.roster.length){
       var em = el('div','', (SEX==='m'?'男单':'女单') + '还没有名单，先去「名单与设置」导入，赛程会自动排好。');
@@ -2409,8 +2414,20 @@ body.big .sexbar button small{font-size:11px}
   }
 
   /* ---------- 渲染：录入面板 ---------- */
+  /* 后台重绘（定时拉取、别的标签页广播）不能把正在输入的比分抹掉：
+     记分台每 15 秒会刷一次线上数据，若不管，录到一半的数字会被清空。
+     真在输入时就先不动录入面板，保存那一刻会正常重绘。 */
+  var quietRender = false;
+  function panelBusy(){
+    var p = document.getElementById('panel'); if (!p) return false;
+    var ins = p.querySelectorAll('.grow input');
+    for (var i = 0; i < ins.length; i++) if (ins[i].value !== '') return true;
+    return false;
+  }
   function renderPanel(){
-    var p = $('#panel'); p.innerHTML = '';
+    var p = $('#panel'); if (!p) return;
+    T.bind(state);
+    p.innerHTML = '';
     if (cur && !T.defOf(cur.id)) cur = null;
     if (VIEWER){
       p.append(el('h3','','只读模式'));
@@ -2738,6 +2755,7 @@ body.big .sexbar button small{font-size:11px}
   }
   function renderTicker(){
     var bar = $('#ticker'); if (!bar) return;
+    T.bind(state);
     var done = T.doneCount(state);
     if (!done){ bar.classList.remove('on'); return; }
     bar.classList.add('on');
@@ -2753,7 +2771,9 @@ body.big .sexbar button small{font-size:11px}
 
   function renderAll(){
     T.bind(state);
-    renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel(); renderTicker();
+    renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList();
+    if (!(quietRender && panelBusy())) renderPanel();
+    renderTicker();
     paintSexBar();
     if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); renderHist(); }
     if (typeof paintLiveState === 'function') paintLiveState();
@@ -2799,6 +2819,7 @@ body.big .sexbar button small{font-size:11px}
 
   function renderAudit(){
     var box = $('#auditBox'); if (!box) return;
+    T.bind(state);
     box.innerHTML = '';
     if (!state.roster.length){
       box.append(el('div','hint2','导入名单后，这里会自动检查比分是否合赛制、淘汰赛对手是否已就位。'));
@@ -2836,6 +2857,7 @@ body.big .sexbar button small{font-size:11px}
       var pre = JSON.parse(preJson);
       var doneN = 0;
       try { doneN = T.doneCount(pre[SEX] || pre.m || {res:{}}); } catch(e){}
+      T.bind(state);
       arr.unshift({ ts: Date.now(), done: doneN, data: pre });
       if (arr.length > 24) arr = arr.slice(0, 24);
       localStorage.setItem(HKEY, JSON.stringify(arr));
@@ -2843,6 +2865,7 @@ body.big .sexbar button small{font-size:11px}
   }
   function renderHist(){
     var box = $('#histBox'); if (!box) return;
+    T.bind(state);
     box.innerHTML = '';
     var arr = readHist();
     if (!arr.length){
@@ -3036,7 +3059,7 @@ body.big .sexbar button small{font-size:11px}
     state.roster = lines;
     cur = null;
     persist(); renderNames(); renderAll();
-    toast('已导入' + (SEX==='m'?'男单':'女单') + ' ' + lines.length + ' 人，自动分 ' + T.PLAN.groups.length + ' 组');
+    toast('已导入' + (SEX==='m'?'男单':'女单') + ' ' + lines.length + ' 人，自动分 ' + T.bind(state).groups.length + ' 组');
   };
   $('#btnShuffle').onclick = function(){
     var all = state.roster.slice();
@@ -3118,7 +3141,7 @@ body.big .sexbar button small{font-size:11px}
   function backupName(){
     var d = new Date(), pad = function(n){ return (n < 10 ? '0' : '') + n; };
     var done = 0;
-    try { done = T.doneCount(DB.m) + T.doneCount(DB.w); } catch(e){}
+    try { done = doneBoth(); } catch(e){}
     return '羽毛球成绩_' + (d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes())
       + (done ? '_第' + done + '场' : '') + '.json';
   }
@@ -3213,6 +3236,15 @@ body.big .sexbar button small{font-size:11px}
     if (s < 86400) return Math.round(s / 3600) + ' 小时前';
     return Math.round(s / 86400) + ' 天前';
   }
+  /* 男女两个性别一起数场次：T.doneCount 会把全局赛程换成传进去那份，
+     数完必须把当前性别换回来，否则后面渲染会拿到空的赛程表 */
+  function doneBoth(){
+    var a = 0, b = 0;
+    try { a = T.doneCount(DB.m); } catch(e){}
+    try { b = T.doneCount(DB.w); } catch(e){}
+    T.bind(state);
+    return a + b;
+  }
   function paintBk(){
     var box = document.getElementById('bkState'); if (!box) return;
     var last = 0;
@@ -3220,7 +3252,7 @@ body.big .sexbar button small{font-size:11px}
     var autoAt = +bkAt() || 0;
     if (autoAt > last) last = autoAt;
     var done = 0;
-    try { done = T.doneCount(DB.m) + T.doneCount(DB.w); } catch(e){}
+    try { done = doneBoth(); } catch(e){}
     if (!last){
       box.style.color = done ? '#B45309' : '#6B7F78';
       box.textContent = done ? '⚠ 已经录了 ' + done + ' 场，还没存过备份文件' : '还没备份过';
@@ -3622,7 +3654,19 @@ body.big .sexbar button small{font-size:11px}
     /* 交还 = 清空本机，先自动留一份文件，误点也找得回来 */
     if (((DB.m.roster || []).length + (DB.w.roster || []).length) > 0){ try { downloadBackup(); } catch(e){} }
     cancelPush();
-    try { localStorage.removeItem(KEY); localStorage.removeItem('shuttle32-live-v1'); localStorage.removeItem('shuttle32-hist-v1'); localStorage.removeItem('shuttle32-sex-v1'); } catch(e){}
+    /* 交还不只是清成绩：这台机器上的裁判口令、频道令牌、待审队列、聊天记录都要一起清掉，
+       不然手机转手给别人，对方还能用旧口令以裁判身份发言、或者看到之前的聊天 */
+    [KEY, 'shuttle32-live-v1', 'shuttle32-hist-v1', 'shuttle32-sex-v1',
+     'shuttle32-chat-refcode', 'shuttle32-chat-refold', 'shuttle32-chat-refat', 'shuttle32-chat-refon',
+     'shuttle32-chat-tok', 'shuttle32-chat-gate', 'shuttle32-chat-relay', 'shuttle32-chat-mine',
+     'shuttle32-chat-pend', 'shuttle32-chat-logs', 'shuttle32-chat-audited', 'shuttle32-chat-last',
+     'shuttle32-chat-words', 'shuttle32-chat-manual', 'shuttle32-chat-name'
+    ].forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} });
+    try {
+      sessionStorage.removeItem('shuttle32-chat-refcode');
+      sessionStorage.removeItem('shuttle32-chat-refon');
+      sessionStorage.removeItem('shuttle32-chat-relay');
+    } catch(e){}
     TOKEN = ''; try { localStorage.removeItem(TOKKEY); } catch(e){}
     tokMsg('已交还控制权，本机不再自动上传。');
     DB.m = T.blank(); DB.w = T.blank();
@@ -3876,7 +3920,7 @@ body.big .sexbar button small{font-size:11px}
   })();
 
   /* ---------- 线上数据：从同目录 data.json 读取，15 秒自动刷新 ---------- */
-  var liveTimer = null, pulling = false, pushBackTried = false;
+  var liveTimer = null, pulling = false, pushBackTried = false, staleWarned = 0;
   function pullLive(){
     if (pulling) return;
     pulling = true;
@@ -3902,6 +3946,17 @@ body.big .sexbar button small{font-size:11px}
         if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
         return;
       }
+      /* 这台是控制端、本地有名单成绩、却没接云端：线上的数据不能把它悄悄顶掉，
+         否则录了半天没同步上去的成绩，会被别人设备的一次上传静默清空。提示走人工拉取。 */
+      if (!VIEWER && !TOKEN && localTs && ts > localTs){
+        var hasLocal = ((DB.m.roster||[]).length + (DB.w.roster||[]).length) > 0;
+        if (hasLocal && Date.now() - staleWarned > 120000){
+          staleWarned = Date.now();
+          toast('线上有更新的成绩，但这台设备没接云端，本地数据没被覆盖。要同步请填一次令牌。');
+        }
+        if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
+        return;
+      }
       var hasRoster = !!((d.m && (d.m.roster||[]).length) || (d.w && (d.w.roster||[]).length));
       var localRoster = !!((DB.m && (DB.m.roster||[]).length) || (DB.w && (DB.w.roster||[]).length));
       if (!VIEWER && hasRoster && !TOKEN && !localRoster){
@@ -3923,9 +3978,10 @@ body.big .sexbar button small{font-size:11px}
       prevSnap = snapshot();
       paintSexBar();
       if (VIEWER) paintBanner();
-      renderAll();
+      quietRender = true;
+      try { renderAll(); } finally { quietRender = false; }
       if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
-    }).catch(function(){ if (!liveTimer) setTimeout(pullLive, 15000); }).then(function(){ clearTimeout(tid); pulling = false; });
+    }).catch(function(){ if (!liveTimer) liveTimer = setInterval(pullLive, 15000); }).then(function(){ clearTimeout(tid); pulling = false; });
   }
   /* 切回页面立刻补一次，别干等 15 秒（投屏切去微信再切回来最常见） */
   document.addEventListener('visibilitychange', function(){
@@ -3958,8 +4014,30 @@ body.big .sexbar button small{font-size:11px}
       b.addEventListener('click', function(){ requestAnimationFrame(placeInd); setTimeout(placeInd, 120); });
     });
   }
+  /* 导航的自然位置 = 它前面所有可见兄弟的高度之和。
+     不能直接读 nav.offsetTop：nav 一旦被 sticky 顶住，offsetTop 就跟着变成"被顶住的位置"，
+     再用它算 --navTop 会自己锁死（切到讨论页顶部变矮，导航却还挂在原来的高度）。 */
+  var navNaturalTop = function(node){
+    var h = 0, list = [], n = node.previousElementSibling;
+    while (n){ list.push(n); n = n.previousElementSibling; }
+    for (var i = list.length - 1; i >= 0; i--){
+      var x = list[i], cs = window.getComputedStyle(x);
+      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      h += x.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }
+    return h;
+  };
   var syncTop = function(){
-    if (topEl) document.documentElement.style.setProperty('--navTop', topEl.offsetHeight + 'px');
+    if (nav){
+      var d = document.documentElement;
+      var h = Math.round(navNaturalTop(nav));
+      d.style.setProperty('--navTop', h + 'px');
+      /* 页面没滚动时用真实位置再校一次，抹掉取整误差留下的细缝 */
+      if (window.scrollY < 2){
+        var rt = Math.round(nav.getBoundingClientRect().top);
+        if (Math.abs(rt - h) > 1) d.style.setProperty('--navTop', rt + 'px');
+      }
+    }
     placeInd();
   };
   syncTop();
@@ -4141,12 +4219,27 @@ body.big .sexbar button small{font-size:11px}
     if (!list.length || !j || !j.sig) return false;
     var t = +(j.t || 0);
     if (!t || Math.abs(nowSec() - t) > 1800) return false;
-    var want = String(j.sig), key = msgKey(j.n, j.m, t);
+    var want = String(j.sig);
+    /* 签名一定是 16 位小写十六进制：先做这个几乎零成本的格式检查，
+       有人狂发假签名时就不用为每一条都跑 4 次慢哈希（每条 20-40ms，几十条就能把页面卡死） */
+    if (!/^[0-9a-f]{16}$/.test(want)) return false;
+    if (!sigBudget()) return false;
+    var key = msgKey(j.n, j.m, t);
     /* 当前口令和宽限期内的旧口令都认：换码不打断正在发言的裁判，旧码到期自然验不过 */
     for (var i = 0; i < list.length; i++){
       if (want === sig(list[i] + '#' + key + '#' + list[i])) return true;
     }
     return false;
+  }
+  var sigUsed = 0, sigWin = 0;
+  /* 验签预算：一分钟最多验 40 条。公开发言频道谁都能往里塞假签名，
+     不限速的话几十条就能让值守的旧手机算到卡死（每条 20-40ms × 4 个口令） */
+  function sigBudget(){
+    var now = Date.now();
+    if (!sigWin || now - sigWin > 60000){ sigWin = now; sigUsed = 0; }
+    if (sigUsed >= 40) return false;
+    sigUsed++;
+    return true;
   }
   var FAKE_TITLE = /(裁判|管理|组委|主席|负责人|老师|主办|赛务)/;
   function nickGuard(nm, role){
@@ -4240,11 +4333,22 @@ body.big .sexbar button small{font-size:11px}
     note(pre + ' · ' + (c ? '已放行 ' + c + ' 条' : '还没有通过审核的发言'));
   }
 
+  /* 昵称/正文从公开频道进来，先洗掉换行和控制字符再截断：
+     带 \n 的名字会把气泡撑成好几行，控制字符还能把后面整块布局顶歪 */
+  function cleanTxt(s, cap){
+    return String(s == null ? '' : s)
+      .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, cap);
+  }
   function take(obj){
-    var id = obj.id || '';
+    var id = cleanTxt(obj.id, 64);
     if (!id || store[id]) return 0;
-    store[id] = { n: String(obj.n || '匿名观众').slice(0, 8), m: String(obj.m || '').slice(0, 120), t: +(obj.t || 0), role: obj.role === 'adm' || obj.role === 'ref' ? obj.role : '', mine: !!myIds[id] };
-    if (!store[id].m) { delete store[id]; return 0; }
+    var nm = cleanTxt(obj.n, 8) || '匿名观众';
+    var m = cleanTxt(obj.m, 120);
+    store[id] = { n: nm, m: m, t: +(obj.t || 0), role: obj.role === 'adm' || obj.role === 'ref' ? obj.role : '', mine: !!myIds[id] };
+    if (!m) { delete store[id]; return 0; }
     order.push(id);
     while (order.length > 120){ delete store[order.shift()]; }
     return 1;
@@ -4494,7 +4598,7 @@ body.big .sexbar button small{font-size:11px}
     fetch(IN + '/json?poll=1&since=' + since, { cache: 'no-store', signal: ctl.signal })
       .then(function(r){ if (!r.ok) throw new Error('bad'); return r.text(); })
       .then(function(txt){
-        var ch = 0;
+        var ch = 0, audDirty = false, logDirty = false, pendDirty = false;
         (txt || '').split('\n').forEach(function(line){
           if (!line) return;
           var o; try { o = JSON.parse(line); } catch(e){ return; }
@@ -4505,12 +4609,11 @@ body.big .sexbar button small{font-size:11px}
           inSeen[o.id] = 1;
           if (o.time > inLast) inLast = o.time;
           if (audited[o.id]) return;
-          audited[o.id] = 1;
-          saveAudited();
+          audited[o.id] = 1; audDirty = true;
           var j = null;
           try { j = JSON.parse(o.message); } catch(e){ j = null; }
-          var nm = String((j && j.n) || '匿名观众').slice(0, 8).trim() || '匿名观众';
-          var m = String((j && j.m) || (j ? '' : o.message) || '').trim().slice(0, 120);
+          var nm = cleanTxt((j && j.n) || '匿名观众', 8) || '匿名观众';
+          var m = cleanTxt((j && j.m) || (j ? '' : o.message) || '', 120);
           if (!m) return;
 
           var declared = (j && j.role) || '';
@@ -4518,20 +4621,25 @@ body.big .sexbar button small{font-size:11px}
           if (declared === 'ref' && verRef(j)) role = 'ref';
           else if (declared === 'ref' || declared === 'adm'){
             logs.push({ n: nm, m: m, why: declared === 'adm' ? '冒用管理身份，已拦下' : '裁判口令不对，已拦下', t: o.time || nowSec() });
-            saveLogs(); ch++; return;
+            logDirty = true; ch++; return;
           }
           nm = nickGuard(nm, role);
 
           var ver = check(nm, m, o.time, role);
-          if (!ver.ok){ logs.push({ n: nm, m: m, why: ver.why, t: o.time || nowSec() }); saveLogs(); ch++; return; }
+          if (!ver.ok){ logs.push({ n: nm, m: m, why: ver.why, t: o.time || nowSec() }); logDirty = true; ch++; return; }
           if (manual){
             pend.push({ id: o.id, n: nm, m: m, t: o.time || nowSec(), role: role });
             if (pend.length > 60) pend = pend.slice(-60);   /* 有人刷屏也不让手机被撑爆 */
-            savePend(); ch++; return;
+            pendDirty = true; ch++; return;
           }
           approve({ id: o.id, n: nm, m: m, t: o.time || nowSec(), role: role });
           ch++;
         });
+        /* 一批只落一次盘：以前每条消息都同步写一次 localStorage，
+           有人往里灌几十条就能把手机拖到卡顿 */
+        if (audDirty) saveAudited();
+        if (logDirty) saveLogs();
+        if (pendDirty) savePend();
         inFail = 0;
         if (ch) paintMod();
         status();
@@ -4565,6 +4673,8 @@ body.big .sexbar button small{font-size:11px}
       var t = nowSec();
       if (id){
         myIds[id] = 1;
+        var mk = Object.keys(myIds);
+        if (mk.length > 300){ var mkeep = {}; mk.slice(-300).forEach(function(k){ mkeep[k] = 1; }); myIds = mkeep; }
         try { ss('shuttle32-chat-mine', JSON.stringify(myIds)); } catch(e){}
         stickBottom = true;   /* 自己发的一定跟到底 */
         take({ id: id, n: nm, m: m, t: t, role: role });
@@ -4646,7 +4756,7 @@ body.big .sexbar button small{font-size:11px}
   if (refCodeSaveBtn){
     refCodeSaveBtn.onclick = function(){
       var v = (refCodeIn.value || '').replace(/\D/g, '').slice(0, 12);
-      if (v.length < 6){ note('口令是一串数字（记分台上默认 12 位），问一下记分台'); return; }
+      if (v.length !== 12 && v.length !== 6){ note('口令是 12 位数字（记分台上默认 12 位），问一下记分台'); return; }
       try { sessionStorage.setItem('shuttle32-chat-refcode', v); } catch(e){}
       setRefOn(true);
       if (roleBox) roleBox.style.display = 'none';
