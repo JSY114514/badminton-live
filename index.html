@@ -996,7 +996,18 @@ body.big .sexbar button small{font-size:11px}
       <button class="btn s" type="button" id="btnImport">导入备份</button>
       <button class="btn s" type="button" id="btnPoster">生成分享图</button>
     </div>
-    <textarea id="backup" style="min-height:110px;margin-top:10px" placeholder="导出后这里会出现备份内容；粘贴别人的备份后点“导入备份”即可恢复。"></textarea>
+    <textarea id="backup" style="min-height:90px;margin-top:10px" placeholder="导出后这里会出现备份内容；粘贴别人的备份后点“导入备份”即可恢复。"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn p" type="button" id="btnAutoFile">自动备份到文件</button>
+      <button class="btn s" type="button" id="btnDownload">下载备份文件</button>
+      <button class="btn s" type="button" id="btnLoadFile">从文件恢复</button>
+      <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+    </div>
+    <div class="note" id="fileState" style="margin-top:8px">自动备份没开。开了之后每次改成绩都会静默写进你选的那个文件——清缓存、换浏览器、电脑崩了都能捞回来。</div>
+    <div class="row" style="margin-top:6px;align-items:center">
+      <button class="btn s" type="button" id="btnPull">从线上恢复并接管</button>
+      <span class="note" id="bkState" style="margin:0"></span>
+    </div>
     <div class="row">
       <button class="btn g" type="button" id="btnReset">清空本性别成绩（保留名单）</button>
       <button class="btn g" type="button" id="btnResetAll">全部重置</button>
@@ -1533,6 +1544,12 @@ body.big .sexbar button small{font-size:11px}
     while (s.length % 4) s += '=';
     return JSON.parse(decodeURIComponent(escape(atob(s))));
   }
+  function parseBackup(t){
+    var raw = String(t || '').trim();
+    if (!raw) throw new Error('empty');
+    if (raw.charAt(0) === '{') return JSON.parse(raw);
+    return dec(raw);
+  }
 
   /* ---------- 存储与同步 ---------- */
   var bc = ('BroadcastChannel' in window) ? new BroadcastChannel('shuttle32-live') : null;
@@ -1598,6 +1615,7 @@ body.big .sexbar button small{font-size:11px}
     prevSnap = now;
     if (bc && !silent) bc.postMessage({ type:'state', payload: JSON.parse(now), sex:SEX });
     if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
+    if (typeof autoWrite === 'function' && !VIEWER) autoWrite();
     renderAll();
   }
   function doUndo(){
@@ -1671,7 +1689,23 @@ body.big .sexbar button small{font-size:11px}
   function flashSync(){
     var live = $('#liveTxt');
     live.textContent = '已同步 · ' + hhmm(state.ts);
-    setTimeout(function(){ if (!VIEWER) live.textContent = '记分台在线'; }, 2500);
+    setTimeout(function(){ if (!VIEWER) paintLiveState(); }, 2500);
+  }
+  function paintLiveState(){
+    var live = $('#liveTxt'); if (!live) return;
+    /* 只读端的文案由 setRO 负责，这里别去抢 */
+    var isRo = document.body.classList.contains('ro') || /[?&](ro=1|d=)/.test(location.search);
+    if (isRo){ live.style.color = ''; return; }
+    var has = !!((DB.m.roster || []).length || (DB.w.roster || []).length);
+    if (!TOKEN && has){
+      live.textContent = '⚠ 尚未接云端';
+      live.title = '别人打开链接看不到最新成绩。去「自动同步到线上」填一次 GitHub 令牌就会自动推。';
+      live.style.color = '#B45309';
+      return;
+    }
+    live.textContent = '记分台在线';
+    live.title = '';
+    live.style.color = '';
   }
   function nm(id){ return T.nameOf(state, id); }
   function scoreText(r, def){
@@ -2661,6 +2695,8 @@ body.big .sexbar button small{font-size:11px}
     renderStats(); renderRank(); renderGroups(); renderBracket(); renderQueue(); renderList(); renderPanel(); renderTicker();
     paintSexBar();
     if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); renderHist(); }
+    if (typeof paintLiveState === 'function') paintLiveState();
+    if (typeof paintBk === 'function') paintBk();
   }
 
   /* ---------- 数据自检 ---------- */
@@ -2948,12 +2984,14 @@ body.big .sexbar button small{font-size:11px}
     DB[SEX] = state;
     $('#backup').value = enc({ v:2, m:DB.m, w:DB.w });
     copy($('#backup').value);
+    bkMark();
     toast('备份已生成并复制，粘到别的设备就能接管');
   };
   function applyBackup(t){
     if (!t){ toast('先把备份内容粘贴进来'); return false; }
+    if (!confirm('用这份备份覆盖这台设备上的名单和成绩？覆盖前的状态可以在「历史版本」里退回。')) return false;
     try {
-      var s = dec(t);
+      var s = parseBackup(t);
       if (s && s.m && s.w){
         DB.m = norm(s.m); DB.w = norm(s.w);
         state = DB[SEX];
@@ -2969,12 +3007,226 @@ body.big .sexbar button small{font-size:11px}
       exitRO();
       prevSnap = snapshot();
       undoStack = [];
+      if (s && s.hist && s.hist.length){
+        try { localStorage.setItem(HKEY, JSON.stringify(s.hist.slice(0, 24))); } catch(e){}
+      }
       persist();
       renderNames(); renderAll();
+      if (typeof renderHist === 'function') renderHist();
       toast('已导入备份，这台设备现在是控制端');
+      if (!TOKEN) setTimeout(function(){ toast('这台设备还没接云端，别人看不到你的改动——去「自动同步到线上」填一次令牌'); }, 2200);
       return true;
     } catch(e){ toast('备份内容无法识别'); return false; }
   }
+
+  /* ---------- 落盘备份：自动写文件 / 下载 / 从文件恢复 ---------- */
+  function plainBackup(){
+    DB[SEX] = state;
+    var o = { v:2, app:'badminton-live', ts:Date.now(), m:DB.m, w:DB.w };
+    try { var h = readHist(); if (h && h.length) o.hist = h.slice(0, 6); } catch(e){}
+    return o;
+  }
+  function backupName(){
+    var d = new Date(), pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    var done = 0;
+    try { done = T.doneCount(DB.m) + T.doneCount(DB.w); } catch(e){}
+    return '羽毛球成绩_' + (d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes())
+      + (done ? '_第' + done + '场' : '') + '.json';
+  }
+
+  var fsh = null, fsState = 0;   /* 0 未启用 / 1 待授权 / 2 自动中 */
+  function bkAt(){ try { return localStorage.getItem('shuttle32-backup-at') || ''; } catch(e){ return ''; } }
+  function bkAtSet(v){ try { localStorage.setItem('shuttle32-backup-at', String(v)); } catch(e){} }
+  function paintFs(){
+    var box = document.getElementById('fileState'); if (!box) return;
+    var at = bkAt();
+    var when = at ? hhmm(+at) : '';
+    if (!window.showSaveFilePicker){
+      box.textContent = '这个浏览器不支持自动写文件，用「下载备份文件」手动存一份（Edge / Chrome 打开线上地址就能自动备份）。';
+      return;
+    }
+    if (fsState === 2) box.textContent = '自动备份已开启' + (fsh && fsh.name ? '（' + fsh.name + '）' : '') + (when ? '，最近写入 ' + when : '') + '。之后每次改成绩都会静默覆写这个文件。';
+    else if (fsState === 1) box.textContent = '备份文件记住了，但浏览器要你再点一次「自动备份到文件」确认权限。';
+    else box.textContent = '自动备份没开。开了之后每次改成绩都会静默写进你选的那个文件——清缓存、换浏览器、电脑崩了都能捞回来。';
+  }
+
+  function idbOpen(){
+    return new Promise(function(res, rej){
+      var r;
+      try { r = indexedDB.open('shuttle32-fs', 1); } catch(e){ rej(e); return; }
+      r.onupgradeneeded = function(){ if (!r.result.objectStoreNames.contains('h')) r.result.createObjectStore('h'); };
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  }
+  function idbPut(k, v){
+    return idbOpen().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction('h', 'readwrite');
+        tx.objectStore('h').put(v, k);
+        tx.oncomplete = function(){ res(1); }; tx.onerror = function(){ rej(tx.error); };
+      });
+    });
+  }
+  function idbGet(k){
+    return idbOpen().then(function(db){
+      return new Promise(function(res, rej){
+        var tx = db.transaction('h', 'readonly'), q = tx.objectStore('h').get(k);
+        q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); };
+      });
+    });
+  }
+
+  function writeFs(){
+    var h = fsh;
+    if (!h) return Promise.resolve(false);
+    return Promise.resolve()
+      .then(function(){ return h.queryPermission ? h.queryPermission({ mode:'readwrite' }) : 'granted'; })
+      .then(function(p){
+        if (p !== 'granted'){ fsState = 1; paintFs(); return false; }
+        return h.createWritable()
+          .then(function(w){ return w.write(new Blob([JSON.stringify(plainBackup())], { type:'application/json' })).then(function(){ return w.close(); }); })
+          .then(function(){ bkAtSet(Date.now()); fsState = 2; paintFs(); return true; });
+      })
+      .catch(function(){ fsState = 1; paintFs(); return false; });
+  }
+  var fsTimer = 0;
+  function autoWrite(){
+    if (!fsh || fsState !== 2) return;
+    clearTimeout(fsTimer);
+    fsTimer = setTimeout(function(){ writeFs(); }, 1200);
+  }
+
+  var autoFileBtn = document.getElementById('btnAutoFile');
+  if (autoFileBtn) autoFileBtn.onclick = function(){
+    if (!window.showSaveFilePicker){ toast('这个浏览器不支持自动写文件，用「下载备份文件」'); return; }
+    window.showSaveFilePicker({
+      suggestedName: backupName(),
+      types: [{ description:'JSON 备份', accept:{ 'application/json':['.json'] } }]
+    }).then(function(h){
+      fsh = h; fsState = 2; paintFs();
+      return idbPut('backup', h);
+    }).then(function(){ return writeFs(); })
+      .then(function(ok){ toast(ok ? '已开始自动备份，之后不用再管' : '已记住文件，下次保存时写入'); paintFs(); })
+      .catch(function(e){ if (e && e.name === 'AbortError') return; toast('没有选中文件'); });
+  };
+
+  var dlBtn = document.getElementById('btnDownload');
+  var BKLAST = 'shuttle32-bk-last';
+  function bkMark(){
+    try { localStorage.setItem(BKLAST, String(Date.now())); } catch(e){}
+    paintBk();
+  }
+  function ago(t){
+    var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (s < 60) return s + ' 秒前';
+    if (s < 3600) return Math.round(s / 60) + ' 分钟前';
+    if (s < 86400) return Math.round(s / 3600) + ' 小时前';
+    return Math.round(s / 86400) + ' 天前';
+  }
+  function paintBk(){
+    var box = document.getElementById('bkState'); if (!box) return;
+    var last = 0;
+    try { last = +(localStorage.getItem(BKLAST) || 0); } catch(e){}
+    var autoAt = +bkAt() || 0;
+    if (autoAt > last) last = autoAt;
+    var done = 0;
+    try { done = T.doneCount(DB.m) + T.doneCount(DB.w); } catch(e){}
+    if (!last){
+      box.style.color = done ? '#B45309' : '#6B7F78';
+      box.textContent = done ? '⚠ 已经录了 ' + done + ' 场，还没存过备份文件' : '还没备份过';
+      return;
+    }
+    var mins = (Date.now() - last) / 60000;
+    if (done > 0 && mins > 30){
+      box.style.color = '#B45309';
+      box.textContent = '⚠ 上次备份 ' + ago(last) + '，已经录了 ' + done + ' 场，建议现在下载一份';
+    } else {
+      box.style.color = '#6B7F78';
+      box.textContent = '上次备份 ' + ago(last) + (done ? '（已录 ' + done + ' 场）' : '');
+    }
+  }
+  function downloadBackup(){
+    try {
+      DB[SEX] = state;
+      var blob = new Blob([JSON.stringify(plainBackup(), null, 1)], { type:'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = backupName();
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ try { document.body.removeChild(a); } catch(e){} URL.revokeObjectURL(url); }, 2500);
+      bkMark();
+      toast('已下载 ' + backupName());
+    } catch(e){ toast('下载失败，用上面的「导出备份」'); }
+  }
+  if (dlBtn) dlBtn.onclick = downloadBackup;
+  document.addEventListener('keydown', function(e){
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')){
+      if (document.body.classList.contains('ro')) return;
+      e.preventDefault();
+      downloadBackup();
+    }
+  }, false);
+  paintBk();
+  setInterval(paintBk, 60000);
+
+  var pullBtn = document.getElementById('btnPull');
+  if (pullBtn) pullBtn.onclick = function(){
+    if (!confirm('把线上最新数据拉到这台设备并接管记分？本机现有的名单和成绩会被覆盖（覆盖前会自动留一份历史版本，随时能从「历史版本」退回）。')) return;
+    pullBtn.disabled = true;
+    toast('正在从线上拉取…');
+    fetch('https://jsy114514.github.io/badminton-live/data.json?t=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (!d || !d.m || !d.w) throw new Error('线上还没有数据');
+        var roster = ((d.m.roster || []).length + (d.w.roster || []).length);
+        if (!roster) throw new Error('线上那份是空的，没有可恢复的内容');
+        DB[SEX] = state;
+        saveHist(JSON.stringify({ v:2, m:DB.m, w:DB.w }));
+        DB.m = norm(d.m); DB.w = norm(d.w);
+        DB.m.ts = DB.m.ts || +(d.ts || 0); DB.w.ts = DB.w.ts || +(d.ts || 0);
+        state = DB[SEX]; cur = null;
+        exitRO();
+        prevSnap = snapshot(); undoStack = [];
+        persist(); renderNames(); renderAll();
+        if (typeof renderHist === 'function') renderHist();
+        toast('已从线上接管，现在可以接着记分');
+        if (!TOKEN) setTimeout(function(){ toast('这台设备还没接云端，别人看不到你的改动——去「自动同步到线上」填一次令牌'); }, 2200);
+      })
+      .catch(function(e){ toast('拉取失败：' + (e && e.message ? e.message : '网络不通') + '，可改用「从文件恢复」'); })
+      .then(function(){ pullBtn.disabled = false; });
+  };
+
+  var fileIn = document.getElementById('fileIn');
+  var loadFileBtn = document.getElementById('btnLoadFile');
+  if (loadFileBtn && fileIn){
+    loadFileBtn.onclick = function(){ try { fileIn.value = ''; } catch(e){} fileIn.click(); };
+    fileIn.onchange = function(){
+      var f = fileIn.files && fileIn.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function(){
+        var ok = applyBackup(String(rd.result || ''));
+        if (ok) renderHist();
+      };
+      rd.onerror = function(){ toast('文件读不出来'); };
+      rd.readAsText(f);
+    };
+  }
+
+  if (window.showSaveFilePicker){
+    idbGet('backup').then(function(h){
+      if (!h) return;
+      fsh = h;
+      return Promise.resolve(h.queryPermission ? h.queryPermission({ mode:'readwrite' }) : 'granted')
+        .then(function(p){
+          fsState = (p === 'granted') ? 2 : 1;
+          paintFs();
+          if (fsState === 2) writeFs();
+        });
+    }).catch(function(){});
+  }
+  paintFs();
 
   /* 从只读端接管为控制端 */
   function exitRO(){
@@ -2984,6 +3236,7 @@ body.big .sexbar button small{font-size:11px}
     if (nb) nb.style.display = '';
     var bn = $('#vbanner'); if (bn){ bn.classList.remove('on'); bn.style.display = 'none'; }
     $('#liveTxt').textContent = '记分台在线';
+    if (typeof paintLiveState === 'function') paintLiveState();
     var sh = document.querySelector('#p-setup .sec-h h2');
     if (sh) sh.textContent = '名单与设置';
     if (liveTimer){ clearInterval(liveTimer); liveTimer = -1; }
@@ -2995,6 +3248,7 @@ body.big .sexbar button small{font-size:11px}
   var TOKEN = '';
   try { TOKEN = localStorage.getItem(TOKKEY) || ''; } catch(e){}
   var pushTimer = null;
+  var lastPushErrAt = 0;
 
   function tokMsg(t){ var m = document.getElementById('tokMsg'); if (m) m.textContent = t; }
   function ghHdr(){ return { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }; }
@@ -3068,6 +3322,10 @@ body.big .sexbar button small{font-size:11px}
             return;
           }
           tokMsg('同步失败：' + e.message + '（检查令牌是否是本仓库的 Contents 读写）');
+          if (!auth && Date.now() - lastPushErrAt > 60000){
+            lastPushErrAt = Date.now();
+            toast('这次没同步到线上，别人看到的还是上一次的数据；网络恢复后会自动补推');
+          }
           finish(false, e.message);
         })
         .then(function(){ if (tid) clearTimeout(tid); });
@@ -3367,7 +3625,7 @@ body.big .sexbar button small{font-size:11px}
   })();
 
   /* ---------- 线上数据：从同目录 data.json 读取，15 秒自动刷新 ---------- */
-  var liveTimer = null, pulling = false;
+  var liveTimer = null, pulling = false, pushBackTried = false;
   function pullLive(){
     if (pulling) return;
     pulling = true;
@@ -3388,6 +3646,8 @@ body.big .sexbar button small{font-size:11px}
       /* 控制端别被更旧的 data.json 回滚；只读端必须以线上为准，不能被本机旧缓存顶住 */
       var localTs = Math.max(DB.m.ts || 0, DB.w.ts || 0);
       if (!VIEWER && localTs && (!ts || ts < localTs)){
+        /* 本机比线上新：多半是上次关页时还没推上去，这里补推一次 */
+        if (TOKEN && !pushBackTried){ pushBackTried = true; schedulePush(); }
         if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
         return;
       }
@@ -3416,6 +3676,10 @@ body.big .sexbar button small{font-size:11px}
       if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
     }).catch(function(){ if (!liveTimer) setTimeout(pullLive, 15000); }).then(function(){ clearTimeout(tid); pulling = false; });
   }
+  /* 切回页面立刻补一次，别干等 15 秒（投屏切去微信再切回来最常见） */
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) pullLive();
+  });
 })();
 </script>
 <script>
@@ -4139,6 +4403,23 @@ body.big .sexbar button small{font-size:11px}
   document.addEventListener('visibilitychange', function(){
     if (!document.hidden){ pollOut(); if (gate) pollIn(); }
   });
+
+  /* 后台标签会被浏览器把定时器节流到一分钟以上：用 Worker 计时兜一次，
+     切去别的窗口／最小化时讨论区仍能按时刷新。锁屏或关页面依然无解。 */
+  (function(){
+    if (!('Worker' in window) || !('Blob' in window) || !URL.createObjectURL) return;
+    try {
+      var wu = URL.createObjectURL(new Blob(['setInterval(function(){postMessage(1)},15000)'], { type:'text/javascript' }));
+      var wk = new Worker(wu);
+      var mark = Date.now(), wrap = pollOut;
+      pollOut = function(){ mark = Date.now(); return wrap.apply(null, arguments); };
+      wk.onmessage = function(){
+        if (!document.hidden) return;
+        if (Date.now() - mark < 50000) return;
+        try { pollOut(); if (gate) pollIn(); } catch(e){}
+      };
+    } catch(e){}
+  })();
 })();
 </script>
 </body>
