@@ -687,6 +687,8 @@ body.ro .modbox.idle .modsub,
 body.ro .modbox.idle .modlist,
 body.ro .modbox.idle .modlog,
 body.ro .modbox.idle .note{display:none}
+/* 只读端只做值守：网关开关、词库、口令、频道令牌这些都是记分台的事，放在手机上看得见改不动反而误导 */
+body.ro .deskonly{display:none!important}
 .modbox{background:rgba(255,255,255,.07);border:1px solid rgba(228,199,132,.26);border-radius:14px;padding:2px 14px 12px;margin:0 0 12px}
 .modbox>summary{list-style:none;cursor:pointer;padding:12px 0;font-size:13px;font-weight:700;color:#E4C784;display:flex;align-items:center;gap:9px}
 .modbox>summary::-webkit-details-marker{display:none}
@@ -884,7 +886,7 @@ body.big .sexbar button small{font-size:11px}
 <section class="page" id="p-chat">
   <div class="sec-h">
     <h2>赛场讨论</h2>
-    <span class="hint" id="chatHint">发言先到记分台，老师放行后才显示 · 消息约保留 12 小时</span>
+    <span class="hint" id="chatHint">发言先过审核，放行后才显示 · 消息约保留 12 小时</span>
   </div>
 
   <details class="modbox" id="modBox">
@@ -895,28 +897,28 @@ body.big .sexbar button small{font-size:11px}
         <button class="modmini" type="button" id="relayBtn">在这台设备值守</button>
       </div>
       <div class="modrow">
-        <label class="modsw"><input type="checkbox" id="modOn"> 本机开启审核网关</label>
-        <label class="modsw"><input type="checkbox" id="modManual"> 每条都要人工确认</label>
+        <label class="modsw deskonly"><input type="checkbox" id="modOn"> 本机开启审核网关</label>
+        <label class="modsw deskonly"><input type="checkbox" id="modManual"> 每条都要人工确认</label>
         <span class="modstat" id="modStat">—</span>
       </div>
       <div class="modsub modsubrow"><span id="modPendTitle">待审队列（0 条）</span><button class="modmini" type="button" id="pendAll">全部放行</button></div>
       <div class="modlist" id="modPending"></div>
-      <div class="modsub modsubrow"><span>拦截记录（最近 20 条）</span><button class="modmini" type="button" id="logClear">清空</button></div>
+      <div class="modsub modsubrow deskonly"><span>拦截记录（最近 20 条）</span><button class="modmini" type="button" id="logClear">清空</button></div>
       <div class="modlog" id="modLog"></div>
-      <div class="modrow">
+      <div class="modrow deskonly">
         <input id="modWords" placeholder="额外屏蔽词，用逗号分开" autocomplete="off">
         <button class="btn" type="button" id="modSave">保存词表</button>
       </div>
-      <div class="modrow">
+      <div class="modrow deskonly">
         <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" title="不显示明文，发给裁判请点复制" style="color:#E4C784;letter-spacing:1px">••••••</b></span>
         <button class="modmini" type="button" id="refCodeCopy">复制</button>
         <button class="modmini" type="button" id="refCodeNew">换一个</button>
       </div>
-      <div class="modrow">
+      <div class="modrow deskonly">
         <input id="modTok" placeholder="私有频道令牌（可选）" autocomplete="off">
         <button class="btn" type="button" id="modTokSave">保存</button>
       </div>
-      <p class="note ond" style="margin:9px 2px 0;line-height:1.7">网关只在本页开着时工作，关掉页面讨论就停在那里不显示新消息；网关开启前的旧消息不补审。播出频道公开可写，懂技术的人能绕过网关直接发消息、冒打徽章，遇到可疑的直接删掉（删除对所有人同时生效）；要彻底堵住需在 ntfy 注册后把播出频道设为私有，再把令牌填在上面。</p>
+      <p class="note ond deskonly" style="margin:9px 2px 0;line-height:1.7">网关只在本页开着时工作，关掉页面讨论就停在那里不显示新消息；网关开启前的旧消息不补审。播出频道公开可写，懂技术的人能绕过网关直接发消息、冒打徽章，遇到可疑的直接删掉（删除对所有人同时生效）；要彻底堵住需在 ntfy 注册后把播出频道设为私有，再把令牌填在上面。</p>
     </div>
   </details>
 
@@ -3202,7 +3204,10 @@ body.big .sexbar button small{font-size:11px}
   }
   function gateTakeOver(next){
     if (TOKEN){ next(); return; }
-    var ti = document.getElementById('takeTok') || document.getElementById('tokIn');
+    var ro = document.body.classList.contains('ro') || /[?&](ro=1|d=)/.test(location.search);
+    var ti = ro
+      ? (document.getElementById('takeTok') || document.getElementById('tokIn'))
+      : (document.getElementById('tokIn') || document.getElementById('takeTok'));
     toast('线上接管要验同步令牌，先把令牌填进去');
     if (ti){
       try { ti.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){}
@@ -3728,7 +3733,10 @@ body.big .sexbar button small{font-size:11px}
     if (/[?&]ro=1/.test(q)) ro0 = true;
     if (ro0){
       setRO('live');
-      go('rank');
+      /* 链接里点了哪一页就停在哪一页：观战同学要直连讨论区，不能被弹回排名 */
+      var hv2 = /[#&]v=(\w+)/.exec(location.hash) || /[?&]v=(\w+)/.exec(q);
+      var okPage = hv2 && ['rank','groups','bracket','queue','chat'].indexOf(hv2[1]) >= 0;
+      if (!okPage) go('rank');
       renderAll();
     }
     if (/^http/.test(location.protocol) && (!hasLocal || !TOKEN)) pullLive();
@@ -3922,8 +3930,11 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 身份：管理（记分台）/ 裁判（口令签名）/ 普通 ---------- */
   function refCode(){
-    /* 本标签页手填的口令优先，且只活在 sessionStorage：同源的观战页永远读不到记分台那台的口令 */
-    try { var s = sessionStorage.getItem('shuttle32-chat-refcode'); if (s) return s; } catch(e){}
+    /* 只读端（值守）用本标签页手填的口令，且只活在 sessionStorage，同源观战页拿不到记分台那台的口令；
+       记分台永远以自己存的那份为准，免得这边填过裁判口令后签名用的串跟显示的对不上 */
+    if (!isDesk){
+      try { var s = sessionStorage.getItem('shuttle32-chat-refcode'); if (s) return s; } catch(e){}
+    }
     return ls('shuttle32-chat-refcode', '');
   }
   function refOn(){
@@ -4323,7 +4334,8 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 发送 ---------- */
   var busy = false;
-  function myRole(){ return gate ? 'adm' : ((refCode() && refOn()) ? 'ref' : ''); }
+  /* 管理身份只看"这台是不是记分台"，跟网关开没开无关：网关关了老师发言也还是管理 */
+  function myRole(){ return isDesk ? 'adm' : ((refCode() && refOn()) ? 'ref' : ''); }
   function send(){
     if (busy) return;
     var role = myRole();
@@ -4515,6 +4527,7 @@ body.big .sexbar button small{font-size:11px}
       try { sessionStorage.setItem('shuttle32-chat-refcode', v); } catch(e){}
       relay = true;
       ss('shuttle32-chat-relay', '1');
+      if (relayCode) relayCode.value = '';
       document.body.classList.add('relayon');
       paintMod(); paintRole(); status();
       note('已开始值守：收件箱会经这台设备转到播出频道');
