@@ -623,7 +623,7 @@ button:active,.btn:active{filter:brightness(.97)}
   #p-chat .sec-h .hint{display:none}
   #p-chat .chatwrap{height:var(--chatH,72vh);display:flex;flex-direction:column;min-height:0;padding:8px}
   #p-chat .chatfilter{flex:0 0 auto;margin-bottom:8px}
-  #p-chat .chatlist{flex:1 1 auto;max-height:none;min-height:0;padding-right:2px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #p-chat .chatlist{flex:1 1 auto;max-height:none;min-height:0;padding-right:2px;-webkit-overflow-scrolling:touch}
   #p-chat .chatrow{flex:0 0 auto;margin-top:8px;display:grid;grid-template-columns:1fr auto;grid-template-areas:"msg msg" "name send";gap:6px;align-items:center}
   /* 消息框独占一整行：手机上打完一句能一眼看全，不会横向滚动把前面的字挤出去 */
   #p-chat .chatrow #chatMsg{grid-area:msg;flex:none;width:100%;min-width:0}
@@ -642,6 +642,8 @@ button:active,.btn:active{filter:brightness(.97)}
   body.pchat .sexbar{display:none}
   body.pchat .brand .mark{width:32px;height:32px;flex:0 0 32px;font-size:15px;border-radius:10px}
   body.pchat .brand-txt .t2{display:none}
+  /* 页面底部那 56px 留白在讨论页会把整页撑出屏、手指划起来又像卡住，讨论页把它去掉 */
+  body.pchat .wrap{padding-bottom:0}
   body.big .stats{grid-template-columns:repeat(2,1fr)}
 }
 /* 横屏手机高度太矮，硬撑满屏反而挤掉输入框，这里退回可滚动的列表 */
@@ -2965,9 +2967,18 @@ body.big .sexbar button small{font-size:11px}
     if (page === 'setup') { renderNames(); renderAudit(); renderHist(); }
     if (page === 'entry') { renderList(); renderPanel(); }
     try { history.replaceState(null, '', '#v=' + page); } catch(e){}
-    window.scrollTo({ top:0, behavior:'smooth' });
-    if (page === 'chat'){ setTimeout(fitChatH, 70); setTimeout(fitChatH, 420); }
+    window.scrollTo({ top:0, behavior:'auto' });
+    /* 先切类：讨论页会把顶部品牌条压薄，导航条的 sticky 位置必须跟着重算，否则会悬在半空 */
     try { document.body.classList.toggle('pchat', page === 'chat'); } catch(e){}
+    syncNavThenChat(page);
+  }
+  function syncNavThenChat(page){
+    try { window.dispatchEvent(new Event('resize')); } catch(e){}   /* 让顶层脚本重算 --navTop 与导航指示条 */
+    if (page === 'chat'){
+      requestAnimationFrame(function(){ fitChatH(); });
+      setTimeout(fitChatH, 70);
+      setTimeout(fitChatH, 420);
+    }
   }
   /* 手机端聊天区高度按实际可视区算：键盘弹起时列表跟着缩，输入框不会被顶到屏幕外，
      也不会因为只给了 46vh 而只能看见两三条 */
@@ -2978,7 +2989,7 @@ body.big .sexbar button small{font-size:11px}
     var vv = window.visualViewport;
     var vh = (vv && vv.height) ? vv.height : window.innerHeight;
     var top = wrap.getBoundingClientRect().top;
-    var h = vh - (top > 0 ? top : 0) - 10;
+    var h = vh - (top > 0 ? top : 0) - 6;   /* 只留一点点缝：多减一点页面就不会溢出，滑起来才不会像卡住 */
     pg.style.setProperty('--chatH', Math.max(240, Math.round(h)) + 'px');
   }
   window.addEventListener('resize', function(){ setTimeout(fitChatH, 90); });
