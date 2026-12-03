@@ -4771,9 +4771,9 @@ body.big .sexbar button small{font-size:11px}
         note('已停止值守，收件箱不再由这台设备转发');
         return;
       }
-      var v = (relayCode && relayCode.value || '').replace(/\D/g, '').slice(0, 6);
-      if (v.length !== 6){
-        note('先填 6 位值守口令，要和记分台上显示的一致');
+      var v = (relayCode && relayCode.value || '').replace(/\D/g, '').slice(0, 12);
+      if (v.length !== 12 && v.length !== 6){
+        note('先填 12 位值守口令，要和记分台上显示的一致');
         if (relayCode) relayCode.focus();
         return;
       }
