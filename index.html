@@ -1038,7 +1038,7 @@ body.big .sexbar button small{font-size:11px}
     <div id="histBox"></div>
   </div>
 
-  <div class="form" id="fAuto">
+  <div class="form deskonly" id="fAuto">
     <h3>⑥ 自动同步到线上（可选）</h3>
     <div class="sub">填一次 GitHub 令牌，之后每改一次成绩会自动写到仓库里的 data.json，所有链接最迟 15 秒内跟着变。令牌只存在这台电脑的浏览器里，不会出现在网页代码里。</div>
     <input id="tokIn" type="password" placeholder="粘贴 github_pat_… 开头的令牌" style="width:100%;box-sizing:border-box;padding:10px 12px;margin-top:10px;border-radius:10px;border:1px solid #CBD5D0;font-size:13px;background:#fff">
@@ -1065,7 +1065,7 @@ body.big .sexbar button small{font-size:11px}
 
   <details class="form ro-card" id="roTake">
     <summary style="cursor:pointer;font-weight:800;color:#0A3C33;font-size:14px;outline:none">接手记分（仅老师，可选）</summary>
-    <div class="sub" style="margin-top:10px">让控制端同学把「导出备份」那段内容发给你，粘贴到下面点导入，这台设备就变成控制端，可以接着录。</div>
+    <div class="sub" style="margin-top:10px">让控制端同学把「导出备份」那段内容发给你，粘贴到下面、再把同步令牌填进去，这台设备才变成控制端。</div>
     <textarea id="roBackup" style="min-height:96px" placeholder="粘贴备份内容……"></textarea>
     <div class="row">
       <button class="btn p" type="button" id="btnTake">导入并接管记分</button>
@@ -3195,24 +3195,48 @@ body.big .sexbar button small{font-size:11px}
   function verifyTok(tok, cb){
     if (!tok || tok.length < 20){ cb(false, '长度不像令牌'); return; }
     var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 12000);
-    fetch('https://api.github.com/repos/' + REPO + '/contents/data.json', {
+    /* 光"能读仓库"不算数（仓库是公开的），必须证明这串令牌有写权限，
+       否则一个只读令牌也能通过门禁、把控制权抢过去 */
+    var fin = function(ok, msg){ clearTimeout(tid); cb(ok, msg); };
+    fetch('https://api.github.com/repos/' + REPO, {
       headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' },
       signal: ctl.signal, cache: 'no-store'
-    }).then(function(r){ cb(r.ok, r.ok ? '' : 'HTTP ' + r.status); })
-      .catch(function(){ cb(false, '网络不通'); })
-      .then(function(){ clearTimeout(tid); });
+    }).then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function(d){
+      if (!d || !d.full_name){ fin(false, '读不到这个仓库'); return; }
+      if (!d.permissions || !d.permissions.push){ fin(false, '这串令牌只能读、不能写'); return; }
+      fin(true, '');
+    }).catch(function(e){ fin(false, (e && e.message) ? e.message : '网络不通'); });
   }
-  function gateTakeOver(next){
-    if (TOKEN){ next(); return; }
+  var tokOKAt = 0;   /* 本机令牌上次验证通过的时刻 */
+  function askTok(msg){
     var ro = document.body.classList.contains('ro') || /[?&](ro=1|d=)/.test(location.search);
     var ti = ro
       ? (document.getElementById('takeTok') || document.getElementById('tokIn'))
       : (document.getElementById('tokIn') || document.getElementById('takeTok'));
-    toast('线上接管要验同步令牌，先把令牌填进去');
+    toast(msg || '线上接管要验同步令牌，先把令牌填进去');
     if (ti){
       try { ti.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){}
       setTimeout(function(){ ti.focus(); }, 260);
     }
+  }
+  function gateTakeOver(next){
+    /* 本机存过令牌也不能直接放行：必须先向 GitHub 确认它确实有写权限。
+       以前这里只要 localStorage 里有个非空串就 next()，等于门禁可以绕过。 */
+    if (TOKEN){
+      if (Date.now() - tokOKAt < 600000){ next(); return; }
+      toast('正在核对这台设备上的令牌…');
+      verifyTok(TOKEN, function(ok){
+        if (ok){ tokOKAt = Date.now(); next(); return; }
+        TOKEN = ''; tokOKAt = 0;
+        try { localStorage.removeItem(TOKKEY); } catch(e){}
+        askTok('本机存的那串令牌已经失效，重新粘一次才能接管');
+      });
+      return;
+    }
+    askTok();
   }
   function doPull(){
     if (!confirm('把线上最新数据拉到这台设备并接管记分？本机现有的名单和成绩会被覆盖（覆盖前会自动留一份历史版本，随时能从「历史版本」退回）。')) return;
@@ -3308,8 +3332,11 @@ body.big .sexbar button small{font-size:11px}
       if (!f) return;
       var rd = new FileReader();
       rd.onload = function(){
-        var ok = applyBackup(String(rd.result || ''));
-        if (ok) renderHist();
+        var txt = String(rd.result || '');
+        var run = function(){ var ok = applyBackup(txt); if (ok) renderHist(); };
+        /* 只读端选文件恢复 = 抢控制权，同样要过令牌门 */
+        if (document.body.classList.contains('ro') || /[?&](ro=1|d=)/.test(location.search)){ gateTakeOver(run); return; }
+        run();
       };
       rd.onerror = function(){ toast('文件读不出来'); };
       rd.readAsText(f);
@@ -3454,16 +3481,32 @@ body.big .sexbar button small{font-size:11px}
     if (pushCtl){ try { pushCtl.abort(); } catch(e){} pushCtl = null; }
   }
 
+  /* 任何"用这串令牌"的入口都必须先过这里：先向 GitHub 确认有写权限，再写进本机。
+     以前这里是把输入框内容直接当令牌用、顺手 exitRO()，等于在只读端粘一串字就能变记分台 */
+  function useToken(v, done){
+    tokMsg('正在核对令牌…');
+    verifyTok(v, function(ok, msg){
+      if (!ok){ tokMsg('这串令牌不行：' + (msg || '没有写权限')); if (done) done(false); return; }
+      tokOKAt = Date.now();
+      TOKEN = v; try { localStorage.setItem(TOKKEY, v); } catch(e){}
+      if (VIEWER || document.body.classList.contains('ro')){ try { exitRO(); } catch(e){} }
+      if (done) done(true);
+    });
+  }
   $('#btnTok').onclick = function(){
     var v = ($('#tokIn').value || '').trim();
     if (!v){ tokMsg('先把令牌粘进来'); return; }
-    TOKEN = v;
-    try { localStorage.setItem(TOKKEY, v); } catch(e){}
-    exitRO();
-    tokMsg('正在测试上传…');
-    pushCloud(function(ok, msg){
-      if (ok){ $('#tokIn').value = ''; toast('上传成功，自动同步已开启'); }
-      else toast('失败：' + msg);
+    var btn = document.getElementById('btnTok');
+    if (btn) btn.disabled = true;
+    useToken(v, function(ok){
+      if (btn) btn.disabled = false;
+      if (!ok) return;
+      try { $('#tokIn').value = ''; } catch(e){}
+      tokMsg('正在测试上传…');
+      pushCloud(function(ok2, msg2){
+        if (ok2){ toast('上传成功，自动同步已开启'); }
+        else toast('失败：' + msg2);
+      });
     });
   };
   $('#btnTokClear').onclick = function(){
@@ -3475,7 +3518,16 @@ body.big .sexbar button small{font-size:11px}
   if (TOKEN) tokMsg('已开启自动同步：改一次成绩 1—2 秒后自动上传，所有链接 15 秒内跟着变。');
 
   $('#btnImport').onclick = function(){ applyBackup($('#backup').value.trim()); };
-  $('#btnTake').onclick = function(){ applyBackup($('#roBackup').value.trim()); };
+  $('#btnTake').onclick = function(){
+    var t = $('#roBackup').value.trim();
+    /* 只读端（手机/别人的电脑）点这个是"抢控制权"：先过令牌门，
+       否则谁都能粘一段自己编的 JSON 把自己变成记分台、顺手开会审核网关 */
+    if (document.body.classList.contains('ro') || /[?&](ro=1|d=)/.test(location.search)){
+      gateTakeOver(function(){ applyBackup(t); });
+      return;
+    }
+    applyBackup(t);
+  };
   $('#btnPush').onclick = function(){
     DB[SEX] = state; var data = { v:2, m: DB.m, w: DB.w, ts: Date.now() };
     var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
@@ -3497,7 +3549,9 @@ body.big .sexbar button small{font-size:11px}
     renderNames(); renderAll(); toast('男女名单与成绩都已重置');
   };
   $('#btnYield').onclick = function(){
-    if (!confirm('交还控制权？这台设备上的数据会被清掉，页面转为只读，之后只能看不能改。成绩和名单请先点“导出备份”留一份。')) return;
+    if (!confirm('交还控制权？这台设备上的数据会被清掉，页面转为只读，之后只能看不能改。交还前会自动给你下载一份备份。')) return;
+    /* 交还 = 清空本机，先自动留一份文件，误点也找得回来 */
+    if (((DB.m.roster || []).length + (DB.w.roster || []).length) > 0){ try { downloadBackup(); } catch(e){} }
     cancelPush();
     try { localStorage.removeItem(KEY); localStorage.removeItem('shuttle32-live-v1'); localStorage.removeItem('shuttle32-hist-v1'); localStorage.removeItem('shuttle32-sex-v1'); } catch(e){}
     TOKEN = ''; try { localStorage.removeItem(TOKKEY); } catch(e){}
@@ -3953,14 +4007,28 @@ body.big .sexbar button small{font-size:11px}
   function setRefOn(v){
     try { if (v) sessionStorage.setItem('shuttle32-chat-refon', '1'); else sessionStorage.removeItem('shuttle32-chat-refon'); } catch(e){}
   }
-  function makeRefCode(){ return String(Math.floor(100000 + Math.random() * 900000)); }
+  /* 口令：12 位数字（约 1e12 种组合）。手机上直接粘贴，数字键盘也能输；
+     旧的 6 位只有 100 万种，学生拿一条裁判发言就能离线枚举出来，所以改长 */
+  function makeRefCode(){
+    var a = new Uint32Array(12), out = '', i;
+    try { crypto.getRandomValues(a); } catch(e){ for (i = 0; i < 12; i++) a[i] = Math.floor(Math.random() * 4294967296); }
+    for (i = 0; i < 12; i++) out += String(a[i] % 10);
+    return out.charAt(0) === '0' ? '1' + out.slice(1) : out;
+  }
+  /* 签名用慢哈希（每次二三十毫秒）：拿到一条发言想靠试口令反推，得上亿次计算。
+     口令是 12 位纯数字（约 1e12 种），配上这个成本，穷举不现实 */
   function sig(str){
-    var s = str, h1 = 0x811c9dc5, h2 = 0x01000193;
-    for (var i = 0; i < s.length; i++){
-      var c = s.charCodeAt(i);
-      h1 = (h1 ^ c) * 16777619 >>> 0;
-      h2 = (h2 + c * (i + 7)) * 2246822519 >>> 0;
-      h1 = (h1 ^ (h2 >>> 13)) >>> 0;
+    var s = String(str), R = 4000, h1 = 0x811c9dc5, h2 = 0x01000193, n = s.length, r, i, c;
+    for (r = 0; r < R; r++){
+      for (i = 0; i < n; i++){
+        c = s.charCodeAt(i);
+        h1 = (h1 ^ c) * 16777619 >>> 0;
+        h2 = (h2 + c * (i + 7)) * 2246822519 >>> 0;
+        h1 = (h1 ^ (h2 >>> 13)) >>> 0;
+      }
+      h1 = (h1 ^ r) * 16777619 >>> 0;
+      h2 = (h2 + r * 31) * 2246822519 >>> 0;
+      h1 = (h1 ^ (h2 >>> 15)) >>> 0;
     }
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   }
@@ -4003,7 +4071,7 @@ body.big .sexbar button small{font-size:11px}
   }
 
   /* ---------- 播出频道（所有人读） ---------- */
-  var store = {}, order = [], outSeen = {}, outLast = 0, outBusy = false, outFail = 0;
+  var store = {}, order = [], outSeen = {}, outSeenN = 0, outLast = 0, outBusy = false, outFail = 0;
   var filter = 'all';
   var myIds = {};
   try { myIds = JSON.parse(ls('shuttle32-chat-mine', '{}')) || {}; } catch(e){ myIds = {}; }
@@ -4096,11 +4164,18 @@ body.big .sexbar button small{font-size:11px}
           if (!o || !o.id) return;
           if (o.event && o.event !== 'message') return;
           if (outSeen[o.id]) return;
+          if (++outSeenN > 800){ outSeen = {}; outSeenN = 1; }   /* 防长时间开页面内存只涨不落 */
           outSeen[o.id] = 1;
           if (o.time > outLast) outLast = o.time;
           var j; try { j = JSON.parse(o.message); } catch(e){ return; }
           if (!j || typeof j !== 'object') return;
-          if (j.k === 'del' && j.ids && j.ids.length){ hide(j.ids.map(String)); return; }
+          if (j.k === 'del' && j.ids && j.ids.length){
+            /* 只认 10 分钟内发出的删除请求，且一次最多 30 条：
+               有人拿一条旧包重放、或者一次性清空整面墙都做不到 */
+            var dt = +(j.t || 0);
+            if (!dt || Math.abs(nowSec() - dt) > 600) return;
+            hide(j.ids.map(String).slice(0, 30)); return;
+          }
           if (j.k !== 'm') return;
           got += take({ id: String(j.id || o.id), n: j.n, m: j.m, t: j.t || o.time, role: j.role });
         });
@@ -4116,7 +4191,7 @@ body.big .sexbar button small{font-size:11px}
   }
 
   function del(ids){
-    var clean = ids.filter(function(x){ return !!x; });
+    var clean = ids.filter(function(x){ return !!x; }).slice(0, 30);
     if (!clean.length) return;
     hide(clean);
     publish(OUT, { k: 'del', ids: clean, t: nowSec() }, gate, function(err){
@@ -4135,7 +4210,7 @@ body.big .sexbar button small{font-size:11px}
   if (relayNeedCode) relay = false;
   if (relay && !gate) document.body.classList.add('relayon');
   var manual = ls('shuttle32-chat-manual', '0') === '1';
-  var inSeen = {}, inLast = 0, inBusy = false, inFail = 0;
+  var inSeen = {}, inSeenN = 0, inLast = 0, inBusy = false, inFail = 0;
   var pend = [], logs = [];
   try { pend = JSON.parse(ls('shuttle32-chat-pend', '[]')) || []; } catch(e){ pend = []; }
   try { logs = JSON.parse(ls('shuttle32-chat-logs', '[]')) || []; } catch(e){ logs = []; }
@@ -4167,7 +4242,7 @@ body.big .sexbar button small{font-size:11px}
   var modTokSave = document.getElementById('modTokSave');
 
   function savePend(){ ss('shuttle32-chat-pend', JSON.stringify(pend.slice(-40))); }
-  function saveLogs(){ ss('shuttle32-chat-logs', JSON.stringify(logs.slice(-20))); }
+  function saveLogs(){ if (logs.length > 60) logs = logs.slice(-60); ss('shuttle32-chat-logs', JSON.stringify(logs.slice(-20))); }
 
   function check(nm, m, ts){
     if (!m) return { ok: false, why: '空消息' };
@@ -4308,6 +4383,7 @@ body.big .sexbar button small{font-size:11px}
           if (!o || !o.id) return;
           if (o.event && o.event !== 'message') return;
           if (inSeen[o.id]) return;
+          if (++inSeenN > 400){ inSeen = {}; inSeenN = 1; }
           inSeen[o.id] = 1;
           if (o.time > inLast) inLast = o.time;
           if (audited[o.id]) return;
@@ -4330,7 +4406,11 @@ body.big .sexbar button small{font-size:11px}
 
           var ver = check(nm, m, o.time);
           if (!ver.ok){ logs.push({ n: nm, m: m, why: ver.why, t: o.time || nowSec() }); saveLogs(); ch++; return; }
-          if (manual){ pend.push({ id: o.id, n: nm, m: m, t: o.time || nowSec(), role: role }); savePend(); ch++; return; }
+          if (manual){
+            pend.push({ id: o.id, n: nm, m: m, t: o.time || nowSec(), role: role });
+            if (pend.length > 60) pend = pend.slice(-60);   /* 有人刷屏也不让手机被撑爆 */
+            savePend(); ch++; return;
+          }
           approve({ id: o.id, n: nm, m: m, t: o.time || nowSec(), role: role });
           ch++;
         });
@@ -4443,8 +4523,8 @@ body.big .sexbar button small{font-size:11px}
   var refCodeSaveBtn = document.getElementById('refCodeSave');
   if (refCodeSaveBtn){
     refCodeSaveBtn.onclick = function(){
-      var v = (refCodeIn.value || '').replace(/\D/g, '').slice(0, 6);
-      if (v.length !== 6){ note('口令是 6 位数字，问一下记分台'); return; }
+      var v = (refCodeIn.value || '').replace(/\D/g, '').slice(0, 12);
+      if (v.length < 6){ note('口令是一串数字（记分台上默认 12 位），问一下记分台'); return; }
       try { sessionStorage.setItem('shuttle32-chat-refcode', v); } catch(e){}
       setRefOn(true);
       if (roleBox) roleBox.style.display = 'none';
@@ -4465,7 +4545,15 @@ body.big .sexbar button small{font-size:11px}
 
   if (modBox){
     /* 只读端也绑定这套控件，但只放出「值守」那一行；口令由记分台生成，这里不自动生成 */
-    if (!IS_RO && !refCode()) ss('shuttle32-chat-refcode', makeRefCode());
+    if (!IS_RO){
+      var rc0 = refCode();
+      if (!rc0) ss('shuttle32-chat-refcode', makeRefCode());
+      else if (/^\d{6}$/.test(rc0)){
+        /* 老版本自动生成的 6 位口令只有 100 万种，被离线枚举的风险太大，无声升级并提示 */
+        ss('shuttle32-chat-refcode', makeRefCode());
+        setTimeout(function(){ note('裁判口令已升级为 12 位（旧的 6 位容易被猜出来），请重新复制发给裁判'); }, 1500);
+      }
+    }
     if (modWords) modWords.value = ls('shuttle32-chat-words', '');
     if (modTok) modTok.value = ls('shuttle32-chat-tok', '');
     if (refCodeNewBtn) refCodeNewBtn.onclick = function(){
