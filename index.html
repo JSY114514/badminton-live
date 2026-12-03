@@ -893,7 +893,7 @@ body.big .sexbar button small{font-size:11px}
     <summary>审核台（老师）<span class="modbadge" id="modBadge">网关未开</span></summary>
     <div class="modwrap">
       <div class="modrow" id="relayRow" style="display:none">
-        <input id="relayCode" type="password" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="值守口令（和记分台那台一致）">
+        <input id="relayCode" type="password" maxlength="12" inputmode="numeric" autocomplete="off" placeholder="值守口令（和记分台那台一致）">
         <button class="modmini" type="button" id="relayBtn">在这台设备值守</button>
       </div>
       <div class="modrow">
@@ -912,7 +912,11 @@ body.big .sexbar button small{font-size:11px}
       <div class="modrow deskonly">
         <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" title="不显示明文，发给裁判请点复制" style="color:#E4C784;letter-spacing:1px">••••••</b></span>
         <button class="modmini" type="button" id="refCodeCopy">复制</button>
-        <button class="modmini" type="button" id="refCodeNew">换一个</button>
+        <button class="modmini" type="button" id="refCodeNew" title="换新的，旧口令还能用 4 小时，正在发言的裁判不会被打断">换一个</button>
+        <button class="modmini" type="button" id="refCodeKill" title="旧口令立刻作废，所有已登录的裁判都要重新输入">立即作废旧码</button>
+      </div>
+      <div class="modrow deskonly" style="display:block">
+        <span class="note ond" id="refCodeTip" style="line-height:1.6">口令一直有效，不会自己换。点「换一个」会生成新的，旧的那个还留 4 小时给已经在用的裁判过渡，之后自动作废。</span>
       </div>
       <div class="modrow deskonly">
         <input id="modTok" placeholder="私有频道令牌（可选）" autocomplete="off">
@@ -937,7 +941,7 @@ body.big .sexbar button small{font-size:11px}
       <button class="btn" type="button" id="roleBtn">我是裁判</button>
       <span class="roleok" id="roleOk" style="display:none"></span>
       <div class="rolebox" id="roleBox" style="display:none">
-        <input id="refCodeIn" type="password" maxlength="6" placeholder="裁判口令（6 位数字）" inputmode="numeric" autocomplete="off">
+        <input id="refCodeIn" type="password" maxlength="12" placeholder="裁判口令（12 位数字）" inputmode="numeric" autocomplete="off">
         <button class="btn p" type="button" id="refCodeSave">启用</button>
       </div>
     </div>
@@ -4001,6 +4005,34 @@ body.big .sexbar button small{font-size:11px}
     }
     return ls('shuttle32-chat-refcode', '');
   }
+  var REF_GRACE = 4 * 3600 * 1000;   /* 换码后旧口令的宽限时长 */
+  /* 旧口令（带生成时刻），超过宽限就自动丢掉，最多留 3 个 */
+  function refOld(){
+    var a = [], out = [], now = Date.now();
+    try { a = JSON.parse(ls('shuttle32-chat-refold', '[]')) || []; } catch(e){ a = []; }
+    for (var i = 0; i < a.length; i++){
+      var o = a[i];
+      if (!o || !o.c) continue;
+      if (now - (+o.at || 0) > REF_GRACE) continue;
+      out.push({ c: String(o.c), at: +(o.at || 0) });
+    }
+    if (!out.length){ try { localStorage.removeItem('shuttle32-chat-refold'); } catch(e){} }
+    return out.slice(-3);
+  }
+  /* 当前口令 + 还在宽限期内的旧口令：验签时挨个试，这样换码不会把正在发言的裁判踢掉 */
+  function refCodes(){
+    var cur = refCode(), list = cur ? [cur] : [];
+    refOld().forEach(function(o){ if (list.indexOf(o.c) < 0) list.push(o.c); });
+    return list;
+  }
+  function rotateRef(){
+    var cur = refCode(), old = refOld();
+    if (cur) old.push({ c: cur, at: Date.now() });
+    ss('shuttle32-chat-refold', JSON.stringify(old.slice(-3)));
+    ss('shuttle32-chat-refcode', makeRefCode());
+    ss('shuttle32-chat-refat', String(Date.now()));
+  }
+  function killOldRef(){ try { localStorage.removeItem('shuttle32-chat-refold'); } catch(e){} }
   function refOn(){
     try { return sessionStorage.getItem('shuttle32-chat-refon') === '1'; } catch(e){ return false; }
   }
@@ -4040,11 +4072,16 @@ body.big .sexbar button small{font-size:11px}
     return code ? sig(code + '#' + msgKey(nm, m, t) + '#' + code) : '';
   }
   function verRef(j){
-    var code = refCode();
-    if (!code || !j || !j.sig) return false;
+    var list = refCodes();
+    if (!list.length || !j || !j.sig) return false;
     var t = +(j.t || 0);
     if (!t || Math.abs(nowSec() - t) > 1800) return false;
-    return String(j.sig) === sig(code + '#' + msgKey(j.n, j.m, t) + '#' + code);
+    var want = String(j.sig), key = msgKey(j.n, j.m, t);
+    /* 当前口令和宽限期内的旧口令都认：换码不打断正在发言的裁判，旧码到期自然验不过 */
+    for (var i = 0; i < list.length; i++){
+      if (want === sig(list[i] + '#' + key + '#' + list[i])) return true;
+    }
+    return false;
   }
   var FAKE_TITLE = /(裁判|管理|组委|主席|负责人|老师|主办|赛务)/;
   function nickGuard(nm, role){
@@ -4306,7 +4343,10 @@ body.big .sexbar button small{font-size:11px}
     if (modStat) modStat.textContent = '待审 ' + pend.length + ' · 拦截 ' + logs.length;
     if (refCodeShow){
       /* 口令在屏幕上永不出现明文：要发给裁判就用「复制」，粘到微信里给对方看 */
-      refCodeShow.textContent = isDesk ? (refCode() ? '已设置' : '未设置') : '由记分台生成';
+      var olds = refOld().length;
+      refCodeShow.textContent = isDesk
+        ? (refCode() ? ('已设置' + (olds ? ' · 旧码 ' + olds + ' 个过渡中' : '')) : '未设置')
+        : '由记分台生成';
     }
     if (refCodeCopyBtn) refCodeCopyBtn.style.display = isDesk ? '' : 'none';
     if (modPendTitle) modPendTitle.textContent = '待审队列（' + pend.length + ' 条）';
@@ -4477,6 +4517,7 @@ body.big .sexbar button small{font-size:11px}
   var refCodeIn = document.getElementById('refCodeIn');
   var refCodeShow = document.getElementById('refCodeShow');
   var refCodeNewBtn = document.getElementById('refCodeNew');
+  var refCodeKillBtn = document.getElementById('refCodeKill');
   var refCodeCopyBtn = document.getElementById('refCodeCopy');
   var pendAllBtn = document.getElementById('pendAll');
   var logClearBtn = document.getElementById('logClear');
@@ -4547,19 +4588,38 @@ body.big .sexbar button small{font-size:11px}
     /* 只读端也绑定这套控件，但只放出「值守」那一行；口令由记分台生成，这里不自动生成 */
     if (!IS_RO){
       var rc0 = refCode();
-      if (!rc0) ss('shuttle32-chat-refcode', makeRefCode());
-      else if (/^\d{6}$/.test(rc0)){
+      if (!rc0){
+        ss('shuttle32-chat-refcode', makeRefCode());
+        ss('shuttle32-chat-refat', String(Date.now()));
+      } else if (/^\d{6}$/.test(rc0)){
         /* 老版本自动生成的 6 位口令只有 100 万种，被离线枚举的风险太大，无声升级并提示 */
         ss('shuttle32-chat-refcode', makeRefCode());
+        ss('shuttle32-chat-refat', String(Date.now()));
         setTimeout(function(){ note('裁判口令已升级为 12 位（旧的 6 位容易被猜出来），请重新复制发给裁判'); }, 1500);
       }
+      /* 长赛程自动换码：6 小时换一次，旧码还有 4 小时宽限，中途几乎没人会被打断 */
+      setInterval(function(){
+        var last = +(ls('shuttle32-chat-refat', '0')) || 0;
+        if (!last){ ss('shuttle32-chat-refat', String(Date.now())); return; }
+        if (Date.now() - last < 6 * 3600 * 1000) return;
+        rotateRef();
+        try { paintMod(); } catch(e){}
+        note('裁判口令已自动换新（每 6 小时一次），旧口令 4 小时内仍可用，正在发言的人不受影响');
+      }, 5 * 60 * 1000);
     }
     if (modWords) modWords.value = ls('shuttle32-chat-words', '');
     if (modTok) modTok.value = ls('shuttle32-chat-tok', '');
     if (refCodeNewBtn) refCodeNewBtn.onclick = function(){
-      ss('shuttle32-chat-refcode', makeRefCode());
+      rotateRef();
       paintMod();
-      note('裁判口令已更换，原来的裁判要重新输入');
+      note('已换新口令，发给新来的裁判；旧口令还能用 4 小时，正在发言的人不受影响');
+    };
+    if (refCodeKillBtn) refCodeKillBtn.onclick = function(){
+      if (!refOld().length){ note('现在没有过渡中的旧口令'); return; }
+      if (!confirm('旧口令立刻作废？已经用旧码登录的裁判会马上被拦下，得重新输入新的那串。')) return;
+      killOldRef();
+      paintMod();
+      note('旧口令已作废，现在只有当前这串能用');
     };
     if (refCodeCopyBtn) refCodeCopyBtn.onclick = function(){
       var c = refCode();
