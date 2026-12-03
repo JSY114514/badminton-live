@@ -1566,13 +1566,33 @@ body.big .sexbar button small{font-size:11px}
     return '';
   }
 
+  /* 只查不算：用传进来的那份名单算一遍，查完把全局赛程原样换回去。
+     这样“数一下女单有几场”“看一眼别人那份名单”都不会把当前赛程顶掉 */
+  function withPlan(st, fn){
+    var kP = PLAN, kB = BOUND, kC = CURKEY, kG = GROUPS, kM = GM, kK = KO, kA = ALL;
+    try {
+      bind(st);
+      return fn();
+    } finally {
+      PLAN = kP; BOUND = kB; CURKEY = kC; GROUPS = kG; GM = kM; KO = kK; ALL = kA;
+    }
+  }
+  /* 参数里哪个带 roster 就用哪个当“这份名单”，都没有就按原样调 */
+  function safe(fn){
+    return function(a, b){
+      var st = (a && a.roster) ? a : ((b && b.roster) ? b : null);
+      if (!st) return fn(a, b);
+      return withPlan(st, function(){ return fn(a, b); });
+    };
+  }
+
   root.T = {
     bind:bind, plan:plan,
-    blank:blank, nameOf:nameOf, seatIndex:function(id){ return seatIndex(PLAN || buildPlan({roster:[]}), id); }, seatOf:seatOf, groupOf:groupOf, groupInfo:groupInfo,
-    winnerOf:winnerOf, isDone:isDone, validGame:validGame, groupRows:groupRows, orderGroup:orderGroup,
-    isGroupDone:isGroupDone, allGroupsDone:allGroupsDone, qualifiersOf:qualifiersOf,
-    koSides:koSides, stageMap:stageMap, rankRows:rankRows, doneCount:doneCount, totalCount:totalCount,
-    stageName:stageName, nextPending:nextPending, stageLabelOf:stageLabelOf, defOf:defOf,
+    blank:blank, nameOf:safe(nameOf), seatIndex:function(id){ return seatIndex(PLAN || buildPlan({roster:[]}), id); }, seatOf:seatOf, groupOf:groupOf, groupInfo:safe(groupInfo),
+    winnerOf:winnerOf, isDone:safe(isDone), validGame:validGame, groupRows:safe(groupRows), orderGroup:safe(orderGroup),
+    isGroupDone:safe(isGroupDone), allGroupsDone:safe(allGroupsDone), qualifiersOf:safe(qualifiersOf),
+    koSides:safe(koSides), stageMap:safe(stageMap), rankRows:safe(rankRows), doneCount:safe(doneCount), totalCount:safe(totalCount),
+    stageName:safe(stageName), nextPending:safe(nextPending), stageLabelOf:stageLabelOf, defOf:defOf,
     get GROUPS(){ return GROUPS; }, get GM(){ return GM; }, get KO(){ return KO; }, get ALL(){ return ALL; },
     get PLAN(){ return PLAN; }
   };
@@ -1782,6 +1802,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* 某场成绩变了，下游依赖它的比赛（含间接）一并作废；小组赛则淘汰赛全清（出线名额可能变化） */
   function purgeDownstream(def){
+    T.bind(state);
     var killed = 0;
     /* 小组赛一改，出线名额可能变，所有淘汰赛成绩都必须作废 */
     if (def.stage === 'group'){
@@ -1982,6 +2003,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 选手路线 ---------- */
   function playerMatches(pid){
+    T.bind(state);
     var out = [];
     T.GM.forEach(function(m){
       if (m.a !== pid && m.b !== pid) return;
@@ -2890,6 +2912,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 分享图 ---------- */
   function makePoster(){
+    T.bind(state);
     var rows = T.rankRows(state).slice(0, 4);
     var done = T.doneCount(state), champ = null, total = T.totalCount(state) || 1;
     var sm = T.stageMap(state);
