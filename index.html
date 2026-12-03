@@ -677,6 +677,8 @@ button:active,.btn:active{filter:brightness(.97)}
 .crole{display:inline-block;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:6px;margin-right:5px;letter-spacing:.3px;vertical-align:1px}
 .crole.adm{background:linear-gradient(150deg,#FFF0CB,#E4C784);color:#4A3A10}
 .crole.ref{background:rgba(46,170,140,.22);color:#0F6354}
+.moditem .crole.adm{background:rgba(228,199,132,.28);color:#F2DCA8}
+.moditem .crole.ref{background:rgba(120,230,190,.22);color:#8FE8C8}
 .cmeta .cdel{border:0;background:rgba(10,60,51,.13);color:#6C7975;font-size:10px;padding:1px 6px;border-radius:6px;cursor:pointer;margin-left:6px;font-family:inherit;letter-spacing:.2px}
 .cmeta .cdel:hover{background:rgba(196,64,64,.16);color:#A5382F}
 body.ro .modbox{display:none}
@@ -699,6 +701,13 @@ body.ro .modbox{display:none}
 .moditem button{flex:0 0 auto;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:10.5px;padding:3px 8px;border-radius:7px;cursor:pointer;font-family:inherit}
 .moditem button.no{background:rgba(214,92,92,.32)}
 .modsub{font-size:10.5px;color:#9FB7AE;margin:9px 0 5px;letter-spacing:.2px}
+.modsubrow{display:flex;align-items:center;gap:8px}
+.modmini{margin-left:auto;border:0;background:rgba(255,255,255,.13);color:#CFE3DB;font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer;font-family:inherit;letter-spacing:.2px}
+.modmini:hover{background:rgba(255,255,255,.2)}
+.modrow .modmini{margin-left:0}
+.chatfilter{display:flex;gap:6px;margin:0 0 10px}
+.chatfilter button{border:1px solid rgba(10,60,51,.14);background:rgba(255,255,255,.72);color:#2C4F47;font-size:11.5px;padding:4px 12px;border-radius:999px;cursor:pointer;font-family:inherit;letter-spacing:.2px}
+.chatfilter button[aria-pressed="true"]{background:linear-gradient(150deg,#FFF3D6,#E4C784);border-color:rgba(228,199,132,.8);color:#3B2E10;font-weight:700}
 .modrow input:not([type=checkbox]){flex:1;min-width:120px;border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:7px 10px;font-size:11.5px;background:rgba(255,255,255,.09);color:#EAF3F0;font-family:inherit}
 .modrow input:focus{outline:none;border-color:rgba(228,199,132,.6)}
 .modrow .btn{flex:0 0 auto;padding:6px 12px;font-size:11.5px}
@@ -881,9 +890,9 @@ body.big .sexbar button small{font-size:11px}
         <label class="modsw"><input type="checkbox" id="modManual"> 每条都要人工确认</label>
         <span class="modstat" id="modStat">—</span>
       </div>
-      <div class="modsub" id="modPendTitle">待审队列</div>
+      <div class="modsub modsubrow"><span id="modPendTitle">待审队列（0 条）</span><button class="modmini" type="button" id="pendAll">全部放行</button></div>
       <div class="modlist" id="modPending"></div>
-      <div class="modsub">拦截记录（最近 20 条）</div>
+      <div class="modsub modsubrow"><span>拦截记录（最近 20 条）</span><button class="modmini" type="button" id="logClear">清空</button></div>
       <div class="modlog" id="modLog"></div>
       <div class="modrow">
         <input id="modWords" placeholder="额外屏蔽词，用逗号分开" autocomplete="off">
@@ -891,17 +900,22 @@ body.big .sexbar button small{font-size:11px}
       </div>
       <div class="modrow">
         <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" style="color:#E4C784;letter-spacing:1px">——</b></span>
-        <button class="btn" type="button" id="refCodeNew">换一个</button>
+        <button class="modmini" type="button" id="refCodeCopy">复制</button>
+        <button class="modmini" type="button" id="refCodeNew">换一个</button>
       </div>
       <div class="modrow">
         <input id="modTok" placeholder="私有频道令牌（可选）" autocomplete="off">
         <button class="btn" type="button" id="modTokSave">保存</button>
       </div>
-      <p class="note ond" style="margin:9px 2px 0;line-height:1.7">网关只在本页开着时工作，关掉页面讨论就停在那里不显示新消息；网关开启前的旧消息不补审。</p>
+      <p class="note ond" style="margin:9px 2px 0;line-height:1.7">网关只在本页开着时工作，关掉页面讨论就停在那里不显示新消息；网关开启前的旧消息不补审。播出频道公开可写，懂技术的人能绕过网关直接发消息、冒打徽章，遇到可疑的直接删掉（删除对所有人同时生效）；要彻底堵住需在 ntfy 注册后把播出频道设为私有，再把令牌填在上面。</p>
     </div>
   </details>
 
   <div class="chatwrap">
+    <div class="chatfilter" id="chatFilter">
+      <button type="button" data-f="all" aria-pressed="true">全部</button>
+      <button type="button" data-f="off" aria-pressed="false">只看官方</button>
+    </div>
     <div class="chatlist" id="chatList"><div class="chatem" id="chatEmpty">还没有通过审核的发言。</div></div>
     <div class="chatrow">
       <input id="chatName" maxlength="8" placeholder="昵称（选填）" autocomplete="off">
@@ -3533,6 +3547,12 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 身份：管理（记分台）/ 裁判（口令签名）/ 普通 ---------- */
   function refCode(){ return ls('shuttle32-chat-refcode', ''); }
+  function refOn(){
+    try { return sessionStorage.getItem('shuttle32-chat-refon') === '1'; } catch(e){ return false; }
+  }
+  function setRefOn(v){
+    try { if (v) sessionStorage.setItem('shuttle32-chat-refon', '1'); else sessionStorage.removeItem('shuttle32-chat-refon'); } catch(e){}
+  }
   function makeRefCode(){ return String(Math.floor(100000 + Math.random() * 900000)); }
   function sig(str){
     var s = str, h1 = 0x811c9dc5, h2 = 0x01000193;
@@ -3544,18 +3564,19 @@ body.big .sexbar button small{font-size:11px}
     }
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   }
+  function msgKey(n, m, t){
+    return JSON.stringify([String(n || ''), String(m || ''), +(t || 0)]);
+  }
   function signRef(nm, m, t){
     var code = refCode();
-    if (!code) return '';
-    return sig(code + '#' + nm + '|' + m + '|' + t + '#' + code);
+    return code ? sig(code + '#' + msgKey(nm, m, t) + '#' + code) : '';
   }
   function verRef(j){
     var code = refCode();
     if (!code || !j || !j.sig) return false;
     var t = +(j.t || 0);
     if (!t || Math.abs(nowSec() - t) > 1800) return false;
-    var want = sig(code + '#' + String(j.n || '') + '|' + String(j.m || '') + '|' + t + '#' + code);
-    return String(j.sig) === want;
+    return String(j.sig) === sig(code + '#' + msgKey(j.n, j.m, t) + '#' + code);
   }
   var FAKE_TITLE = /(裁判|管理|组委|主席|负责人|老师|主办|赛务)/;
   function nickGuard(nm, role){
@@ -3583,6 +3604,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 播出频道（所有人读） ---------- */
   var store = {}, order = [], outSeen = {}, outLast = 0, outBusy = false, outFail = 0;
+  var filter = 'all';
   var myIds = {};
   try { myIds = JSON.parse(ls('shuttle32-chat-mine', '{}')) || {}; } catch(e){ myIds = {}; }
 
@@ -3591,6 +3613,7 @@ body.big .sexbar button small{font-size:11px}
     for (var i = 0; i < order.length; i++){
       var id = order[i], o = store[id];
       if (!o || o.hidden) continue;
+      if (filter === 'off' && o.role !== 'adm' && o.role !== 'ref') continue;
       shown++;
       var wrap = document.createElement('div');
       wrap.className = 'cmsg' + (o.mine ? ' me' : '');
@@ -3625,7 +3648,9 @@ body.big .sexbar button small{font-size:11px}
     if (!shown){
       var em = document.createElement('div');
       em.className = 'chatem'; em.id = 'chatEmpty';
-      em.textContent = IS_RO ? '还没有通过审核的发言。' : '还没有通过审核的发言，等同学开口。';
+      em.textContent = filter === 'off'
+        ? '还没有管理或裁判的发言。'
+        : (IS_RO ? '还没有通过审核的发言。' : '还没有通过审核的发言，等同学开口。');
       frag.append(em);
     }
     list.innerHTML = '';
@@ -3643,7 +3668,7 @@ body.big .sexbar button small{font-size:11px}
   function take(obj){
     var id = obj.id || '';
     if (!id || store[id]) return 0;
-    store[id] = { n: String(obj.n || '匿名观众').slice(0, 8), m: String(obj.m || '').slice(0, 60), t: +(obj.t || 0), role: obj.role === 'adm' || obj.role === 'ref' ? obj.role : '', mine: !!myIds[id] };
+    store[id] = { n: String(obj.n || '匿名观众').slice(0, 8), m: String(obj.m || '').slice(0, 120), t: +(obj.t || 0), role: obj.role === 'adm' || obj.role === 'ref' ? obj.role : '', mine: !!myIds[id] };
     if (!store[id].m) { delete store[id]; return 0; }
     order.push(id);
     while (order.length > 120){ delete store[order.shift()]; }
@@ -3764,8 +3789,11 @@ body.big .sexbar button small{font-size:11px}
     render();
     status();
     publish(OUT, { k: 'm', id: p.id, n: p.n, m: p.m, t: p.t || nowSec(), role: role }, true, function(err){
-      if (err) note('放行失败，检查网络后重试');
-      else note('已放行');
+      if (err){
+        if (store[p.id]) store[p.id].hidden = 1;
+        render();
+        note('放行失败，检查网络后重试');
+      } else note('已放行');
     });
     pend = pend.filter(function(x){ return x.id !== p.id; });
     savePend();
@@ -3801,6 +3829,12 @@ body.big .sexbar button small{font-size:11px}
         pend.slice().reverse().forEach(function(p){
           var it = document.createElement('div');
           it.className = 'moditem';
+          if (p.role === 'ref' || p.role === 'adm'){
+            var bd = document.createElement('span');
+            bd.className = 'crole ' + p.role;
+            bd.textContent = p.role === 'adm' ? '管理' : '裁判';
+            it.append(bd);
+          }
           var nm = document.createElement('span');
           nm.className = 'mn'; nm.textContent = p.n;
           var mm = document.createElement('span');
@@ -3865,7 +3899,7 @@ body.big .sexbar button small{font-size:11px}
           var j = null;
           try { j = JSON.parse(o.message); } catch(e){ j = null; }
           var nm = String((j && j.n) || '匿名观众').slice(0, 8).trim() || '匿名观众';
-          var m = String((j && j.m) || (j ? '' : o.message) || '').trim().slice(0, 60);
+          var m = String((j && j.m) || (j ? '' : o.message) || '').trim().slice(0, 120);
           if (!m) return;
 
           var declared = (j && j.role) || '';
@@ -3893,7 +3927,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 发送 ---------- */
   var busy = false;
-  function myRole(){ return gate ? 'adm' : (refCode() ? 'ref' : ''); }
+  function myRole(){ return gate ? 'adm' : ((refCode() && refOn()) ? 'ref' : ''); }
   function send(){
     if (busy) return;
     var role = myRole();
@@ -3901,10 +3935,12 @@ body.big .sexbar button small{font-size:11px}
     var nm = nickGuard(typed.slice(0, 8) || '匿名观众', role);
     var m = (msgIn.value || '').trim();
     if (!m){ note('先写两句再发'); return; }
-    if (Array.from(m).length > 60){ note('最多 60 个字'); return; }
+    var cap = (gate || role === 'ref') ? 120 : 60;
+    if (Array.from(m).length > cap){ note('最多 ' + cap + ' 个字'); return; }
     if (blocked(nm) || blocked(m)){ note('这句里有不适合现场的内容，换个说法'); return; }
+    var gap = gate ? 1500 : (role === 'ref' ? 5000 : 12000);
     var last = +(ls('shuttle32-chat-last', '0') || 0);
-    if (Date.now() - last < 12000){ note('慢一点，12 秒后再发'); return; }
+    if (Date.now() - last < gap){ note('慢一点，' + Math.ceil(gap / 1000) + ' 秒后再发'); return; }
 
     busy = true; sendB.disabled = true;
     var done = function(err, id){
@@ -3943,12 +3979,25 @@ body.big .sexbar button small{font-size:11px}
   var refCodeIn = document.getElementById('refCodeIn');
   var refCodeShow = document.getElementById('refCodeShow');
   var refCodeNewBtn = document.getElementById('refCodeNew');
+  var refCodeCopyBtn = document.getElementById('refCodeCopy');
+  var pendAllBtn = document.getElementById('pendAll');
+  var logClearBtn = document.getElementById('logClear');
+  var chatFilter = document.getElementById('chatFilter');
+
+  function paintCap(){
+    if (!msgIn) return;
+    var wide = gate || myRole() === 'ref';
+    msgIn.setAttribute('maxlength', wide ? '120' : '60');
+    msgIn.placeholder = gate ? '发通知给所有人（最多 120 字）'
+      : (myRole() === 'ref' ? '裁判通知（最多 120 字）' : '给场上的同学喊两句…');
+  }
 
   function paintRole(){
     if (!chatRole) return;
+    paintCap();
     if (gate){ chatRole.style.display = 'none'; return; }
     chatRole.style.display = 'flex';
-    var on = !!refCode();
+    var on = myRole() === 'ref';
     if (roleOk){ roleOk.style.display = on ? 'inline' : 'none'; roleOk.textContent = on ? '裁判身份已启用' : ''; }
     if (roleBtn) roleBtn.textContent = on ? '退出裁判' : '我是裁判';
     if (roleBox && on) roleBox.style.display = 'none';
@@ -3956,7 +4005,8 @@ body.big .sexbar button small{font-size:11px}
 
   if (roleBtn){
     roleBtn.onclick = function(){
-      if (refCode()){
+      if (myRole() === 'ref'){
+        setRefOn(false);
         ss('shuttle32-chat-refcode', '');
         if (refCodeIn) refCodeIn.value = '';
         paintRole(); note('已退出裁判身份');
@@ -3975,6 +4025,7 @@ body.big .sexbar button small{font-size:11px}
       var v = (refCodeIn.value || '').replace(/\D/g, '').slice(0, 6);
       if (v.length !== 6){ note('口令是 6 位数字，问一下记分台'); return; }
       ss('shuttle32-chat-refcode', v);
+      setRefOn(true);
       if (roleBox) roleBox.style.display = 'none';
       paintRole();
       note('裁判身份已启用，发言会带裁判标记');
@@ -4000,10 +4051,44 @@ body.big .sexbar button small{font-size:11px}
       paintMod();
       note('裁判口令已更换，原来的裁判要重新输入');
     };
+    if (refCodeCopyBtn) refCodeCopyBtn.onclick = function(){
+      var c = refCode();
+      if (!c){ note('口令还没生成，刷新一下'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(c).then(function(){ note('口令 ' + c + ' 已复制'); }, function(){ note('口令是 ' + c); });
+      } else note('口令是 ' + c);
+    };
+    if (pendAllBtn) pendAllBtn.onclick = function(){
+      if (!pend.length){ note('没有待审消息'); return; }
+      var batch = pend.slice(0, 8);
+      batch.forEach(function(p){ approve(p); });
+      pend = pend.filter(function(x){ return batch.indexOf(x) < 0; });
+      savePend();
+      paintMod();
+      note(pend.length ? '已放行 8 条，剩下的再点一次' : '已全部放行');
+    };
+    if (logClearBtn) logClearBtn.onclick = function(){
+      logs = [];
+      saveLogs();
+      paintMod();
+      note('拦截记录已清空');
+    };
+    if (chatFilter){
+      chatFilter.addEventListener('click', function(e){
+        var b = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!b || !chatFilter.contains(b)) return;
+        filter = b.getAttribute('data-f') === 'off' ? 'off' : 'all';
+        var all = chatFilter.querySelectorAll('button');
+        for (var i = 0; i < all.length; i++){
+          all[i].setAttribute('aria-pressed', all[i] === b ? 'true' : 'false');
+        }
+        render();
+      });
+    }
     if (modOn) modOn.onchange = function(){
       gate = !!modOn.checked;
       ss('shuttle32-chat-gate', gate ? '1' : '0');
-      paintMod(); paintRole(); status();
+      paintMod(); paintRole(); paintCap(); status();
       if (gate) pollIn();
     };
     if (modManual) modManual.onchange = function(){
