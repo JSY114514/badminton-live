@@ -1067,7 +1067,12 @@ body.big .sexbar button small{font-size:11px}
     <textarea id="roBackup" style="min-height:96px" placeholder="粘贴备份内容……"></textarea>
     <div class="row">
       <button class="btn p" type="button" id="btnTake">导入并接管记分</button>
-      <button class="btn" type="button" id="btnTakeLive">从线上最新数据接管</button>
+      <button class="btn" type="button" id="btnTakeLive">从线上接管（要令牌）</button>
+    </div>
+    <div class="sub" style="margin-top:10px">线上接管要验同步令牌：只有拿着老师那串令牌的人才能接过去，其他人点了没用。</div>
+    <input id="takeTok" type="password" placeholder="同步令牌（GitHub Token）" autocomplete="off">
+    <div class="row">
+      <button class="btn p" type="button" id="btnTakeTok">验证令牌并接管</button>
     </div>
     <div class="row">
       <button class="btn" type="button" id="btnForceDesk" style="font-size:12px">本机重新变回记分台（清空只读状态）</button>
@@ -3184,12 +3189,45 @@ body.big .sexbar button small{font-size:11px}
   setInterval(paintBk, 60000);
 
   var pullBtn = document.getElementById('btnPull');
-  if (pullBtn) pullBtn.onclick = function(){
+  /* 线上接管要凭证：只有拿着同步令牌（能写这个仓库的人）才能接过去 */
+  function verifyTok(tok, cb){
+    if (!tok || tok.length < 20){ cb(false, '长度不像令牌'); return; }
+    var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 12000);
+    fetch('https://api.github.com/repos/' + REPO + '/contents/data.json', {
+      headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' },
+      signal: ctl.signal, cache: 'no-store'
+    }).then(function(r){ cb(r.ok, r.ok ? '' : 'HTTP ' + r.status); })
+      .catch(function(){ cb(false, '网络不通'); })
+      .then(function(){ clearTimeout(tid); });
+  }
+  function gateTakeOver(next){
+    if (TOKEN){ next(); return; }
+    var ti = document.getElementById('takeTok') || document.getElementById('tokIn');
+    toast('线上接管要验同步令牌，先把令牌填进去');
+    if (ti){
+      try { ti.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){}
+      setTimeout(function(){ ti.focus(); }, 260);
+    }
+  }
+  function doPull(){
     if (!confirm('把线上最新数据拉到这台设备并接管记分？本机现有的名单和成绩会被覆盖（覆盖前会自动留一份历史版本，随时能从「历史版本」退回）。')) return;
-    pullBtn.disabled = true;
+    if (pullBtn) pullBtn.disabled = true;
     toast('正在从线上拉取…');
+    /* Pages 有 CDN 延迟，刚推上去的数据可能还看不到；拿不到有名单的版本就再去 raw 源取一次 */
+    var pick = function(d){
+      if (!d || !d.m || !d.w) return null;
+      var n = ((d.m.roster || []).length + (d.w.roster || []).length);
+      return n ? d : null;
+    };
     fetch('https://jsy114514.github.io/badminton-live/data.json?t=' + Date.now(), { cache:'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (pick(d)) return d;
+        return fetch('https://raw.githubusercontent.com/JSY114514/badminton-live/main/data.json?t=' + Date.now(), { cache:'no-store' })
+          .then(function(r){ return r.ok ? r.json() : null; })
+          .catch(function(){ return null; })
+          .then(function(d2){ return pick(d2) || d; });
+      })
       .then(function(d){
         if (!d || !d.m || !d.w) throw new Error('线上还没有数据');
         var roster = ((d.m.roster || []).length + (d.w.roster || []).length);
@@ -3207,17 +3245,38 @@ body.big .sexbar button small{font-size:11px}
         if (!TOKEN) setTimeout(function(){ toast('这台设备还没接云端，别人看不到你的改动——去「自动同步到线上」填一次令牌'); }, 2200);
       })
       .catch(function(e){ toast('拉取失败：' + (e && e.message ? e.message : '网络不通') + '，可改用「从文件恢复」'); })
-      .then(function(){ pullBtn.disabled = false; });
-  };
+      .then(function(){ if (pullBtn) pullBtn.disabled = false; });
+  }
+  if (pullBtn) pullBtn.onclick = function(){ gateTakeOver(doPull); };
   var takeLiveBtn = document.getElementById('btnTakeLive');
   if (takeLiveBtn) takeLiveBtn.onclick = function(){
     var pb = document.getElementById('btnPull');
     if (pb){ pb.click(); return; }
     toast('这台设备没有线上接管入口，请用上面的备份导入');
   };
+  var takeTokBtn = document.getElementById('btnTakeTok');
+  if (takeTokBtn) takeTokBtn.onclick = function(){
+    var el = document.getElementById('takeTok');
+    var v = (el && el.value || '').trim();
+    if (!v){ toast('先把令牌粘进来'); return; }
+    takeTokBtn.disabled = true; toast('正在验证令牌…');
+    verifyTok(v, function(ok, msg){
+      takeTokBtn.disabled = false;
+      if (!ok){ toast('令牌无效，或者它没有这个仓库的权限' + (msg ? '（' + msg + '）' : '')); return; }
+      TOKEN = v; try { localStorage.setItem(TOKKEY, v); } catch(e){}
+      if (el) el.value = '';
+      toast('令牌有效，正在接管');
+      doPull();
+    });
+  };
   var forceDeskBtn = document.getElementById('btnForceDesk');
   if (forceDeskBtn) forceDeskBtn.onclick = function(){
-    if (!confirm('把本机改回记分台？只读状态会被清掉，本机现有的名单和成绩是空的，之后要自己录或导入备份。')) return;
+    var warn = TOKEN
+      ? '把本机改回记分台？只读状态会清掉，本机名单和成绩是空的。这台设备还带着同步令牌，为了不让空名单被推上云端覆盖别人，令牌会一起清除。'
+      : '把本机改回记分台？只读状态会被清掉，本机现有的名单和成绩是空的，之后要自己录或导入备份。';
+    if (!confirm(warn)) return;
+    cancelPush();
+    TOKEN = ''; try { localStorage.removeItem(TOKKEY); } catch(e){}
     exitRO();
     DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX] = T.blank(); cur = null;
     undoStack = []; prevSnap = snapshot();
