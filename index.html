@@ -908,7 +908,7 @@ body.big .sexbar button small{font-size:11px}
         <button class="btn" type="button" id="modSave">保存词表</button>
       </div>
       <div class="modrow">
-        <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" style="color:#E4C784;letter-spacing:1px">——</b></span>
+        <span class="modsw" style="gap:7px">裁判口令 <b id="refCodeShow" title="点一下才显示，8 秒后自动盖住" style="color:#E4C784;letter-spacing:1px;cursor:pointer;border-bottom:1px dashed rgba(228,199,132,.45)">••••••</b></span>
         <button class="modmini" type="button" id="refCodeCopy">复制</button>
         <button class="modmini" type="button" id="refCodeNew">换一个</button>
       </div>
@@ -4014,6 +4014,7 @@ body.big .sexbar button small{font-size:11px}
   var manual = ls('shuttle32-chat-manual', '0') === '1';
   var inSeen = {}, inLast = 0, inBusy = false, inFail = 0;
   var pend = [], logs = [];
+  var codePeek = false, codePeekTimer = null;
   try { pend = JSON.parse(ls('shuttle32-chat-pend', '[]')) || []; } catch(e){ pend = []; }
   try { logs = JSON.parse(ls('shuttle32-chat-logs', '[]')) || []; } catch(e){ logs = []; }
   var audited = {};
@@ -4106,7 +4107,11 @@ body.big .sexbar button small{font-size:11px}
     if (sm && sm.childNodes[0]) sm.childNodes[0].nodeValue = isDesk ? '审核台（老师）' : '值守审核';
     if (modManual) modManual.checked = !!manual;
     if (modStat) modStat.textContent = '待审 ' + pend.length + ' · 拦截 ' + logs.length;
-    if (refCodeShow) refCodeShow.textContent = isDesk ? (refCode() || '——') : (refCode() ? '••••••' : '由记分台生成');
+    if (refCodeShow){
+      /* 口令默认盖住：投屏窗口也是控制端身份，亮着明文等于全场都看见 */
+      if (isDesk && codePeek && refCode()) refCodeShow.textContent = refCode();
+      else refCodeShow.textContent = refCode() ? '••••••' : (isDesk ? '——' : '由记分台生成');
+    }
     if (refCodeCopyBtn) refCodeCopyBtn.style.display = isDesk ? '' : 'none';
     if (modPendTitle) modPendTitle.textContent = '待审队列（' + pend.length + ' 条）';
     if (modPending){
@@ -4345,6 +4350,13 @@ body.big .sexbar button small{font-size:11px}
       ss('shuttle32-chat-refcode', makeRefCode());
       paintMod();
       note('裁判口令已更换，原来的裁判要重新输入');
+    };
+    if (refCodeShow) refCodeShow.onclick = function(){
+      if (!isDesk){ note('口令只有记分台能看，问一下老师'); return; }
+      if (!refCode()){ note('口令还没生成，刷新一下'); return; }
+      codePeek = true; paintMod();
+      if (codePeekTimer) clearTimeout(codePeekTimer);
+      codePeekTimer = setTimeout(function(){ codePeek = false; paintMod(); }, 8000);
     };
     if (refCodeCopyBtn) refCodeCopyBtn.onclick = function(){
       var c = refCode();
