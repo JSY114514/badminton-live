@@ -1077,7 +1077,7 @@ body.big .sexbar button small{font-size:11px}
       <button class="btn p" type="button" id="btnTakeTok">验证令牌并接管</button>
     </div>
     <div class="row">
-      <button class="btn" type="button" id="btnForceDesk" style="font-size:12px">本机重新变回记分台（清空只读状态）</button>
+      <button class="btn" type="button" id="btnForceDesk" style="font-size:12px">本机变回记分台（要令牌）</button>
     </div>
   </details>
 </section>
@@ -3276,17 +3276,27 @@ body.big .sexbar button small{font-size:11px}
   };
   var forceDeskBtn = document.getElementById('btnForceDesk');
   if (forceDeskBtn) forceDeskBtn.onclick = function(){
-    var warn = TOKEN
-      ? '把本机改回记分台？只读状态会清掉，本机名单和成绩是空的。这台设备还带着同步令牌，为了不让空名单被推上云端覆盖别人，令牌会一起清除。'
-      : '把本机改回记分台？只读状态会被清掉，本机现有的名单和成绩是空的，之后要自己录或导入备份。';
-    if (!confirm(warn)) return;
-    cancelPush();
-    TOKEN = ''; try { localStorage.removeItem(TOKKEY); } catch(e){}
-    exitRO();
-    DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX] = T.blank(); cur = null;
-    undoStack = []; prevSnap = snapshot();
-    persist(); renderNames(); renderAll(); go('setup');
-    toast('这台设备已变回记分台，可以录名单了');
+    var el = document.getElementById('takeTok');
+    var v = (el && el.value || '').trim();
+    if (!v){
+      toast('变回记分台要验同步令牌，先粘到上面那个框里');
+      if (el){ try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(e){} setTimeout(function(){ el.focus(); }, 260); }
+      return;
+    }
+    if (!confirm('验证通过后把本机改回记分台？本机名单和成绩是空的，不会自动往线上推；录了名单才会同步。')) return;
+    forceDeskBtn.disabled = true; toast('正在验证令牌…');
+    verifyTok(v, function(ok, msg){
+      forceDeskBtn.disabled = false;
+      if (!ok){ toast('令牌无效，或者它没有这个仓库的权限' + (msg ? '（' + msg + '）' : '')); return; }
+      TOKEN = v; try { localStorage.setItem(TOKKEY, v); } catch(e){}
+      if (el) el.value = '';
+      cancelPush();
+      exitRO();
+      DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX] = T.blank(); cur = null;
+      undoStack = []; prevSnap = snapshot();
+      renderNames(); renderAll(); go('setup');
+      toast('已验令牌，这台设备变回记分台；录名单后才会同步到线上');
+    });
   };
 
   var fileIn = document.getElementById('fileIn');
