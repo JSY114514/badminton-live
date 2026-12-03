@@ -681,7 +681,12 @@ button:active,.btn:active{filter:brightness(.97)}
 .moditem .crole.ref{background:rgba(120,230,190,.22);color:#8FE8C8}
 .cmeta .cdel{border:0;background:rgba(10,60,51,.13);color:#6C7975;font-size:10px;padding:1px 6px;border-radius:6px;cursor:pointer;margin-left:6px;font-family:inherit;letter-spacing:.2px}
 .cmeta .cdel:hover{background:rgba(196,64,64,.16);color:#A5382F}
-body.ro .modbox{display:none}
+body.ro .modbox{display:block}
+body.ro .modbox.idle .modrow:not(#relayRow),
+body.ro .modbox.idle .modsub,
+body.ro .modbox.idle .modlist,
+body.ro .modbox.idle .modlog,
+body.ro .modbox.idle .note{display:none}
 .modbox{background:rgba(255,255,255,.07);border:1px solid rgba(228,199,132,.26);border-radius:14px;padding:2px 14px 12px;margin:0 0 12px}
 .modbox>summary{list-style:none;cursor:pointer;padding:12px 0;font-size:13px;font-weight:700;color:#E4C784;display:flex;align-items:center;gap:9px}
 .modbox>summary::-webkit-details-marker{display:none}
@@ -885,6 +890,10 @@ body.big .sexbar button small{font-size:11px}
   <details class="modbox" id="modBox">
     <summary>审核台（老师）<span class="modbadge" id="modBadge">网关未开</span></summary>
     <div class="modwrap">
+      <div class="modrow" id="relayRow" style="display:none">
+        <input id="relayCode" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="值守口令（和记分台那台一致）">
+        <button class="modmini" type="button" id="relayBtn">在这台设备值守</button>
+      </div>
       <div class="modrow">
         <label class="modsw"><input type="checkbox" id="modOn"> 本机开启审核网关</label>
         <label class="modsw"><input type="checkbox" id="modManual"> 每条都要人工确认</label>
@@ -3925,7 +3934,7 @@ body.big .sexbar button small{font-size:11px}
   function status(){
     var c = 0;
     for (var i = 0; i < order.length; i++){ if (store[order[i]] && !store[order[i]].hidden) c++; }
-    var pre = gate ? '审核网关在线' : (IS_RO ? '观战中' : '网关未开');
+    var pre = gate ? '审核网关在线' : (relay ? '值守转发中' : (IS_RO ? '观战中' : '网关未开'));
     note(pre + ' · ' + (c ? '已放行 ' + c + ' 条' : '还没有通过审核的发言'));
   }
 
@@ -3990,7 +3999,11 @@ body.big .sexbar button small{font-size:11px}
   }
 
   /* ---------- 收件箱 + 审核网关（仅记分台） ---------- */
-  var gate = !IS_RO && ls('shuttle32-chat-gate', '1') !== '0';
+  var isDesk = !IS_RO;
+  var gate = isDesk && ls('shuttle32-chat-gate', '1') !== '0';
+  /* relay：本机是否在代转审核。记分台默认开；只读端（手机/平板）可单独开启当值守站 */
+  var relay = gate || ls('shuttle32-chat-relay', '0') === '1';
+  if (relay && !gate) document.body.classList.add('relayon');
   var manual = ls('shuttle32-chat-manual', '0') === '1';
   var inSeen = {}, inLast = 0, inBusy = false, inFail = 0;
   var pend = [], logs = [];
@@ -4074,10 +4087,16 @@ body.big .sexbar button small{font-size:11px}
   function paintMod(){
     if (!modBox) return;
     if (modBadge){
-      modBadge.textContent = gate ? '网关在线' : '网关未开';
-      modBadge.className = 'modbadge' + (gate ? ' on' : '');
+      modBadge.textContent = relay ? (isDesk ? '网关在线' : '值守中') : (isDesk ? '网关未开' : '未值守');
+      modBadge.className = 'modbadge' + (relay ? ' on' : '');
     }
-    if (modOn) modOn.checked = !!gate;
+    if (modOn) modOn.checked = !!relay;
+    if (relayRow) relayRow.style.display = isDesk ? 'none' : '';
+    if (refCodeNewBtn) refCodeNewBtn.style.display = isDesk ? '' : 'none';
+    if (relayBtn) relayBtn.textContent = relay ? '停止值守' : '在这台设备值守';
+    modBox.classList.toggle('idle', !isDesk && !relay);
+    var sm = modBox.querySelector('summary');
+    if (sm && sm.childNodes[0]) sm.childNodes[0].nodeValue = isDesk ? '审核台（老师）' : '值守审核';
     if (modManual) modManual.checked = !!manual;
     if (modStat) modStat.textContent = '待审 ' + pend.length + ' · 拦截 ' + logs.length;
     if (refCodeShow) refCodeShow.textContent = refCode() || '——';
@@ -4087,7 +4106,7 @@ body.big .sexbar button small{font-size:11px}
       if (!pend.length){
         var d = document.createElement('div');
         d.className = 'modempty';
-        d.textContent = gate ? '暂无待审消息' : '网关未开，收件箱不会有人审';
+        d.textContent = relay ? '暂无待审消息' : '网关未开，收件箱不会有人审';
         modPending.append(d);
       } else {
         pend.slice().reverse().forEach(function(p){
@@ -4141,7 +4160,7 @@ body.big .sexbar button small{font-size:11px}
   }
 
   function pollIn(cb){
-    if (!gate || inBusy) { if (cb) setTimeout(cb, 800); return; }
+    if (!relay || inBusy) { if (cb) setTimeout(cb, 800); return; }
     inBusy = true;
     var since = inLast ? String(inLast) : String(nowSec() - 1800);
     var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 14000);
@@ -4247,6 +4266,9 @@ body.big .sexbar button small{font-size:11px}
   var pendAllBtn = document.getElementById('pendAll');
   var logClearBtn = document.getElementById('logClear');
   var chatFilter = document.getElementById('chatFilter');
+  var relayRow = document.getElementById('relayRow');
+  var relayBtn = document.getElementById('relayBtn');
+  var relayCode = document.getElementById('relayCode');
 
   function paintCap(){
     if (!msgIn) return;
@@ -4306,8 +4328,9 @@ body.big .sexbar button small{font-size:11px}
   }
   if (msgIn) msgIn.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); send(); } });
 
-  if (!IS_RO && modBox){
-    if (!refCode()) ss('shuttle32-chat-refcode', makeRefCode());
+  if (modBox){
+    /* 只读端也绑定这套控件，但只放出「值守」那一行；口令由记分台生成，这里不自动生成 */
+    if (!IS_RO && !refCode()) ss('shuttle32-chat-refcode', makeRefCode());
     if (modWords) modWords.value = ls('shuttle32-chat-words', '');
     if (modTok) modTok.value = ls('shuttle32-chat-tok', '');
     if (refCodeNewBtn) refCodeNewBtn.onclick = function(){
@@ -4350,10 +4373,39 @@ body.big .sexbar button small{font-size:11px}
       });
     }
     if (modOn) modOn.onchange = function(){
-      gate = !!modOn.checked;
-      ss('shuttle32-chat-gate', gate ? '1' : '0');
+      var on = !!modOn.checked;
+      if (!isDesk){
+        modOn.checked = !!relay;
+        note('这台设备只看不记分，要当值守站请用上面那行按钮');
+        return;
+      }
+      gate = on; relay = on;
+      ss('shuttle32-chat-gate', on ? '1' : '0');
       paintMod(); paintRole(); paintCap(); status();
-      if (gate) pollIn();
+      if (on) pollIn();
+    };
+    if (relayBtn) relayBtn.onclick = function(){
+      if (relay){
+        relay = false;
+        ss('shuttle32-chat-relay', '0');
+        document.body.classList.remove('relayon');
+        paintMod(); status();
+        note('已停止值守，收件箱不再由这台设备转发');
+        return;
+      }
+      var v = (relayCode && relayCode.value || '').replace(/\D/g, '').slice(0, 6);
+      if (v.length !== 6){
+        note('先填 6 位值守口令，要和记分台上显示的一致');
+        if (relayCode) relayCode.focus();
+        return;
+      }
+      ss('shuttle32-chat-refcode', v);
+      relay = true;
+      ss('shuttle32-chat-relay', '1');
+      document.body.classList.add('relayon');
+      paintMod(); paintRole(); status();
+      note('已开始值守：收件箱会经这台设备转到播出频道');
+      armIn(0);
     };
     if (modManual) modManual.onchange = function(){
       manual = !!modManual.checked;
@@ -4371,8 +4423,6 @@ body.big .sexbar button small{font-size:11px}
       paintMod();
     };
     paintMod();
-  } else if (modBox){
-    modBox.style.display = 'none';
   }
 
   if (hint) hint.textContent = IS_RO
@@ -4389,19 +4439,24 @@ body.big .sexbar button small{font-size:11px}
       setTimeout(loopOut, d);
     });
   }
+  var inTimer = null;
+  function armIn(ms){
+    if (inTimer) clearTimeout(inTimer);
+    inTimer = setTimeout(function(){ inTimer = null; loopIn(); }, ms);
+  }
   function loopIn(){
-    if (!gate){ setTimeout(loopIn, 15000); return; }
-    if (document.hidden){ setTimeout(loopIn, 12000); return; }
+    if (!relay){ armIn(15000); return; }
+    if (document.hidden){ armIn(12000); return; }
     pollIn(function(){
       var d = inFail ? Math.min(60000, 6000 * inFail * 2) : 6000;
-      setTimeout(loopIn, d);
+      armIn(d);
     });
   }
 
   loopOut();
-  if (gate) loopIn(); else setTimeout(loopIn, 15000);
+  armIn(relay ? 0 : 15000);
   document.addEventListener('visibilitychange', function(){
-    if (!document.hidden){ pollOut(); if (gate) pollIn(); }
+    if (!document.hidden){ pollOut(); if (relay) pollIn(); }
   });
 
   /* 后台标签会被浏览器把定时器节流到一分钟以上：用 Worker 计时兜一次，
@@ -4416,7 +4471,7 @@ body.big .sexbar button small{font-size:11px}
       wk.onmessage = function(){
         if (!document.hidden) return;
         if (Date.now() - mark < 50000) return;
-        try { pollOut(); if (gate) pollIn(); } catch(e){}
+        try { pollOut(); if (relay) pollIn(); } catch(e){}
       };
     } catch(e){}
   })();
