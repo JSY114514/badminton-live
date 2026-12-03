@@ -633,9 +633,9 @@ button:active,.btn:active{filter:brightness(.97)}
   #p-chat .chatrow input,#p-chat .chatrow textarea{font-size:16px;line-height:1.35;padding:10px 11px}
   #p-chat .chatstat{flex:0 0 auto;margin-top:6px}
   #p-chat .chatrole{flex-wrap:wrap}
-  /* 展开审核台时不抢满屏，但仍保留可滚动的高度 */
-  #p-chat .modbox[open] ~ .chatwrap{height:auto}
-  #p-chat .modbox[open] ~ .chatwrap .chatlist{flex:0 1 auto;max-height:36vh;min-height:150px}
+  /* 手机屏幕放不下「审核台 + 列表 + 输入框」，展开审核台时聊天区收起，审核台自己占满剩余空间并内部滚动 */
+  #p-chat .modbox[open]{max-height:calc(100vh - 220px);overflow-y:auto;overscroll-behavior:contain}
+  #p-chat .modbox[open] ~ .chatwrap{display:none}
   /* 手机上打开讨论页时，把顶部品牌条压薄、收起竖排的男女切换，腾出的高度全给消息 */
   body.pchat .top{padding:7px 12px}
   body.pchat .top .hud{display:none}
@@ -4245,6 +4245,7 @@ body.big .sexbar button small{font-size:11px}
     if (hit) render();
   }
 
+  var delBudget = [];   /* 播出区删除请求的本地预算：10 分钟内最多删 60 条，防止有人反复重放把整面墙清空 */
   function pollOut(cb){
     if (outBusy) { if (cb) setTimeout(cb, 500); return; }
     outBusy = true;
@@ -4270,7 +4271,12 @@ body.big .sexbar button small{font-size:11px}
                有人拿一条旧包重放、或者一次性清空整面墙都做不到 */
             var dt = +(j.t || 0);
             if (!dt || Math.abs(nowSec() - dt) > 600) return;
-            hide(j.ids.map(String).slice(0, 30)); return;
+            var now2 = nowSec();
+            delBudget = delBudget.filter(function(x){ return now2 - x < 600; });
+            var idsDel = j.ids.map(String).slice(0, 30);
+            if (delBudget.length + idsDel.length > 60) return;   /* 一个 10 分钟窗口总共最多撤 60 条 */
+            delBudget = delBudget.concat(idsDel.map(function(){ return now2; }));
+            hide(idsDel); return;
           }
           if (j.k !== 'm') return;
           got += take({ id: String(j.id || o.id), n: j.n, m: j.m, t: j.t || o.time, role: j.role });
@@ -4340,9 +4346,11 @@ body.big .sexbar button small{font-size:11px}
   function savePend(){ ss('shuttle32-chat-pend', JSON.stringify(pend.slice(-40))); }
   function saveLogs(){ if (logs.length > 60) logs = logs.slice(-60); ss('shuttle32-chat-logs', JSON.stringify(logs.slice(-20))); }
 
-  function check(nm, m, ts){
+  function check(nm, m, ts, role){
     if (!m) return { ok: false, why: '空消息' };
-    if (Array.from(m).length > 60) return { ok: false, why: '超过 60 字' };
+    /* 上限跟发送端对齐：老师/裁判本来就允许发长通知，普通观众 60 字 */
+    var cap = (role === 'ref' || role === 'adm') ? 120 : 60;
+    if (Array.from(m).length > cap) return { ok: false, why: '超过 ' + cap + ' 字' };
     if (blocked(nm) || blocked(m)) return { ok: false, why: '命中屏蔽词' };
     var t = ts || nowSec();
     var k = nm + '|' + norm(m);
@@ -4503,7 +4511,7 @@ body.big .sexbar button small{font-size:11px}
           }
           nm = nickGuard(nm, role);
 
-          var ver = check(nm, m, o.time);
+          var ver = check(nm, m, o.time, role);
           if (!ver.ok){ logs.push({ n: nm, m: m, why: ver.why, t: o.time || nowSec() }); saveLogs(); ch++; return; }
           if (manual){
             pend.push({ id: o.id, n: nm, m: m, t: o.time || nowSec(), role: role });
@@ -4530,7 +4538,7 @@ body.big .sexbar button small{font-size:11px}
     var role = myRole();
     var typed = (nameIn.value || '').trim();
     var nm = nickGuard(typed.slice(0, 8) || '匿名观众', role);
-    var m = (msgIn.value || '').trim();
+    var m = (msgIn.value || '').replace(/[\r\n]+/g, ' ').trim();   /* 粘贴进来的多行压成一行，免得一条发言被拆成好几截 */
     if (!m){ note('先写两句再发'); return; }
     var cap = (gate || role === 'ref') ? 120 : 60;
     if (Array.from(m).length > cap){ note('最多 ' + cap + ' 个字'); return; }
@@ -4644,7 +4652,12 @@ body.big .sexbar button small{font-size:11px}
       try { if (v) ss('shuttle32-chat-name', v); else localStorage.removeItem('shuttle32-chat-name'); } catch(e){}
     });
   }
-  if (msgIn) msgIn.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); send(); } });
+  if (msgIn) msgIn.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter') return;
+    if (e.isComposing || e.keyCode === 229) return;  /* 拼音/五笔正在选词，回车只是确认候选，不能当成发送 */
+    if (e.shiftKey) return;                          /* Shift+Enter 留给换行 */
+    e.preventDefault(); send();
+  });
   /* 输入框随内容长高（最多约 5 行）：手机上打完一段能整段看到，不用横向拖着找前面几个字 */
   function growMsg(){
     if (!msgIn || msgIn.tagName !== 'TEXTAREA') return;
