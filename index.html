@@ -4308,6 +4308,31 @@ body.big .sexbar button small{font-size:11px}
   var myIds = {};
   try { myIds = JSON.parse(ls('shuttle32-chat-mine', '{}')) || {}; } catch(e){ myIds = {}; }
 
+  /* 删除墓碑：删掉的消息必须记在本地，不能只把内存里那条标灰。
+     频道只会回放最近的历史，而删除请求也有时效，一旦刷新页面、内存清空，
+     被删的消息就会重新出现。这里按 id 记一份带时间的墓碑，加载和收消息时都先查它。 */
+  var gone = {};
+  try { gone = JSON.parse(ls('shuttle32-chat-gone', '{}')) || {}; } catch(e){ gone = {}; }
+  function saveGone(){
+    var keep = {}, t = nowSec();
+    Object.keys(gone).forEach(function(k){ var v = +gone[k] || 0; if (v && t - v < 3 * 86400) keep[k] = v; });
+    var ks = Object.keys(keep);
+    if (ks.length > 800){
+      ks.sort(function(a, b){ return keep[a] - keep[b]; });
+      var k2 = {}; ks.slice(-800).forEach(function(k){ k2[k] = keep[k]; });
+      keep = k2;
+    }
+    gone = keep;
+    ss('shuttle32-chat-gone', JSON.stringify(gone));
+  }
+  function markGone(ids){
+    var t = nowSec(), ch = 0;
+    (ids || []).forEach(function(x){ x = String(x || ''); if (x && !gone[x]){ gone[x] = t; ch++; } });
+    if (ch) saveGone();
+    return ch;
+  }
+  saveGone();   /* 启动时顺手清一次过期墓碑 */
+
   var stickBottom = true;   /* 只有本来就在底部（或自己刚发）才自动跟到底，否则会把人正在看的历史拽走 */
   function render(){
     var frag = document.createDocumentFragment(), shown = 0;
@@ -4381,7 +4406,7 @@ body.big .sexbar button small{font-size:11px}
   }
   function take(obj){
     var id = cleanTxt(obj.id, 64);
-    if (!id || store[id]) return 0;
+    if (!id || store[id] || gone[id]) return 0;   /* 删过的 id 直接丢掉，刷新重拉历史也不会复活 */
     var nm = cleanTxt(obj.n, 8) || '匿名观众';
     var m = cleanTxt(obj.m, 120);
     store[id] = { n: nm, m: m, t: +(obj.t || 0), role: obj.role === 'adm' || obj.role === 'ref' ? obj.role : '', mine: !!myIds[id] };
@@ -4392,12 +4417,20 @@ body.big .sexbar button small{font-size:11px}
   }
 
   function hide(ids){
+    /* 先把 id 记进墓碑再标灰：这样即使这条消息还没收到、或者页面很快被刷新，
+       删除也不会被下一次全量拉取洗掉 */
+    markGone(ids);
     var hit = 0;
-    ids.forEach(function(x){ if (store[x]) { store[x].hidden = 1; hit++; } });
+    ids.forEach(function(x){
+      x = String(x);
+      if (store[x]) { store[x].hidden = 1; hit++; }
+      var k = order.indexOf(x);
+      if (k >= 0) order.splice(k, 1);
+    });
     if (hit) render();
   }
 
-  var delBudget = [];   /* 播出区删除请求的本地预算：10 分钟内最多删 60 条，防止有人反复重放把整面墙清空 */
+  var delBudget = [];   /* 播出区删除请求的本地预算：10 分钟内最多撤 120 条，防止有人反复重放把整面墙清空 */
   function pollOut(cb){
     if (outBusy) { if (cb) setTimeout(cb, 500); return; }
     outBusy = true;
@@ -4419,14 +4452,15 @@ body.big .sexbar button small{font-size:11px}
           var j; try { j = JSON.parse(o.message); } catch(e){ return; }
           if (!j || typeof j !== 'object') return;
           if (j.k === 'del' && j.ids && j.ids.length){
-            /* 只认 10 分钟内发出的删除请求，且一次最多 30 条：
-               有人拿一条旧包重放、或者一次性清空整面墙都做不到 */
+            /* 删除请求按频道保留期认（12 小时），这样刷新页面、换设备重拉历史时
+               删除依然有效；仍限制一次最多 30 条、10 分钟窗口内最多 120 条，
+               有人重放旧包或清空整面墙都做不到 */
             var dt = +(j.t || 0);
-            if (!dt || Math.abs(nowSec() - dt) > 600) return;
+            if (!dt || Math.abs(nowSec() - dt) > 43200) return;
             var now2 = nowSec();
             delBudget = delBudget.filter(function(x){ return now2 - x < 600; });
             var idsDel = j.ids.map(String).slice(0, 30);
-            if (delBudget.length + idsDel.length > 60) return;   /* 一个 10 分钟窗口总共最多撤 60 条 */
+            if (delBudget.length + idsDel.length > 120) return;   /* 10 分钟窗口内最多撤 120 条 */
             delBudget = delBudget.concat(idsDel.map(function(){ return now2; }));
             hide(idsDel); return;
           }
@@ -4449,7 +4483,7 @@ body.big .sexbar button small{font-size:11px}
     if (!clean.length) return;
     hide(clean);
     publish(OUT, { k: 'del', ids: clean, t: nowSec() }, gate, function(err){
-      if (err) note('删除已在本机生效，联网后会自动补发');
+      if (err) note('删除已在本机生效，联网后其他设备会同步');
       else note('已删除');
     });
   }
