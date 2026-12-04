@@ -3939,11 +3939,20 @@ body.big .sexbar button small{font-size:11px}
       if (!okPage) go('rank');
       renderAll();
     }
-    if (/^http/.test(location.protocol) && (!hasLocal || !TOKEN)) pullLive();
+    /* 接口页一律先对一次线上：本机缓存可能停在别的设备改动之前，
+       时间戳守卫会保证本机更新的成绩不会被旧数据顶回去 */
+    if (/^http/.test(location.protocol)) pullLive();
   })();
 
   /* ---------- 线上数据：从同目录 data.json 读取，15 秒自动刷新 ---------- */
-  var liveTimer = null, pulling = false, pushBackTried = false, staleWarned = 0;
+  var liveTimer = null, pulling = false, pushBackTried = false, staleWarned = 0, rosterWarned = 0;
+  /* 两份名单有几个人不一样（按签位逐个比） */
+  function nameDiff(a, b){
+    var x = String(a || '').split('\u0001'), y = String(b || '').split('\u0001'), n = 0;
+    var len = Math.max(x.length, y.length);
+    for (var i = 0; i < len; i++){ if ((x[i] || '') !== (y[i] || '')) n++; }
+    return n;
+  }
   function pullLive(){
     if (pulling) return;
     pulling = true;
@@ -3985,6 +3994,12 @@ body.big .sexbar button small{font-size:11px}
       if (!VIEWER && hasRoster && !TOKEN && !localRoster){
         setRO('live');
       }
+      /* 线上名单和本机不一样：多半是另一台接了令牌的设备又在录名单。
+         已经录过成绩时提醒一句，否则组里换了人、旧成绩还挂在原来的签位上，看着就像成绩记到了别人头上 */
+      var diffN = 0;
+      if ((DB.m.roster || []).length && d.m && (d.m.roster || []).length) diffN += nameDiff((DB.m.roster || []).join('\u0001'), (d.m.roster || []).join('\u0001'));
+      if ((DB.w.roster || []).length && d.w && (d.w.roster || []).length) diffN += nameDiff((DB.w.roster || []).join('\u0001'), (d.w.roster || []).join('\u0001'));
+      var hadRes = Object.keys(DB.m.res || {}).length + Object.keys(DB.w.res || {}).length;
       DB.m = norm(d.m); DB.w = norm(d.w);
       DB.m.ts = DB.m.ts || ts; DB.w.ts = DB.w.ts || ts;
       /* 链接没指定性别时，自动落到有名单的那一侧，别停在空页 */
@@ -4003,6 +4018,12 @@ body.big .sexbar button small{font-size:11px}
       if (VIEWER) paintBanner();
       quietRender = true;
       try { renderAll(); } finally { quietRender = false; }
+      /* 拉下来的这份就是最新，顺手写成本地缓存：下次打开页面先显示这一份，不会先闪一下旧名单 */
+      try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+      if (diffN && hadRes && !VIEWER && Date.now() - rosterWarned > 60000){
+        rosterWarned = Date.now();
+        toast('线上名单被另一处改过（' + diffN + ' 个位置），已按线上覆盖；请核对已录成绩是不是还对应本人。');
+      }
       if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
     }).catch(function(){ if (!liveTimer) liveTimer = setInterval(pullLive, 15000); }).then(function(){ clearTimeout(tid); pulling = false; });
   }
