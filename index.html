@@ -795,7 +795,7 @@ body.big .sexbar button small{font-size:11px}
     <div class="mark"><span>羽</span></div>
     <div class="brand-txt">
       <span class="t1">校羽毛球赛 · 男单 / 女单</span>
-      <span class="t2">实时排名 ｜ 11月30日—12月2日</span>
+      <span class="t2">实时排名 ｜ 12月14日—12月18日</span>
       <div class="sexbar" id="sexBar">
         <button type="button" id="sexM" aria-selected="true"><b>男子单打</b><small id="sexMMeta">0 人</small></button>
         <button type="button" id="sexW" aria-selected="false"><b>女子单打</b><small id="sexWMeta">0 人</small></button>
@@ -916,7 +916,7 @@ body.big .sexbar button small{font-size:11px}
       <tbody id="queueBox"></tbody>
     </table>
   </div>
-  <p class="note ond" style="margin-top:12px">小组赛按轮次排：第1轮打完再打第2轮；淘汰赛对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
+  <p class="note ond" style="margin-top:12px">五天赛程：12月14—16 日每天一轮小组赛（每天 2 片场地，16 场），17 日 8 强，18 日半决赛、季军赛、决赛。小组赛按轮次排：第 1 轮打完再打第 2 轮；8 个小组第 1 直接进 8 强，淘汰赛对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
 </section>
 
 <!-- ===== 视图：赛场讨论 ===== -->
@@ -4045,7 +4045,10 @@ body.big .sexbar button small{font-size:11px}
     while (n){ list.push(n); n = n.previousElementSibling; }
     for (var i = list.length - 1; i >= 0; i--){
       var x = list[i], cs = window.getComputedStyle(x);
-      if (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed') continue;
+      /* 只有同样吸顶的兄弟才会长期占住视口顶部，才该叠进导航的吸顶高度。
+         普通流里的元素（只读横幅 vbanner 之类）一滚动就跟着跑掉了，
+         把它也算进去会把导航顶低一截，滚动时在顶栏下面露出一条缝。 */
+      if (cs.display === 'none' || cs.position !== 'sticky') continue;
       h += x.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
     }
     return h;
@@ -4054,12 +4057,14 @@ body.big .sexbar button small{font-size:11px}
     if (nav){
       var d = document.documentElement;
       var h = Math.round(navNaturalTop(nav));
-      d.style.setProperty('--navTop', h + 'px');
-      /* 页面没滚动时用真实位置再校一次，抹掉取整误差留下的细缝 */
+      /* 页面还没滚动时，导航就停在自然位置上，可以用它抹掉取整误差。
+         但只允许把高度往下调一点点：要是上方有普通流元素（只读横幅），
+         导航的真实位置会比吸顶高度低一大截，那种差值必须无视，否则又会被顶低。 */
       if (window.scrollY < 2){
         var rt = Math.round(nav.getBoundingClientRect().top);
-        if (Math.abs(rt - h) > 1) d.style.setProperty('--navTop', rt + 'px');
+        if (rt < h && h - rt > 1) h = rt;
       }
+      d.style.setProperty('--navTop', h + 'px');
     }
     placeInd();
   };
@@ -4068,6 +4073,15 @@ body.big .sexbar button small{font-size:11px}
   window.addEventListener('orientationchange', function(){ setTimeout(syncTop, 200); });
   setTimeout(syncTop, 300);
   window.addEventListener('load', syncTop);
+
+  /* 顶栏高度不是常数：数据回来后 HUD 文字变长、点投屏大字、切进讨论页顶栏收紧、
+     手机横竖屏切换，都会让顶栏变高变矮。测一次就锁死的话，导航就会挂在错的高度上、
+     在顶栏下面留一条缝让内容穿过去。这里盯着顶栏尺寸，一变就重算。 */
+  try {
+    if (window.ResizeObserver && topEl){
+      new ResizeObserver(function(){ syncTop(); }).observe(topEl);
+    }
+  } catch(e){}
 
   var coarse = window.matchMedia && (window.matchMedia('(hover:none)').matches || window.matchMedia('(pointer:coarse)').matches);
   var SEL = '.card,.gcard,.mcard,.stat,.panel,.listbox,.form,.vs-big .p';
