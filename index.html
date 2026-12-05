@@ -896,7 +896,7 @@ body.big .sexbar button small{font-size:11px}
     <span class="hint" id="bracketHint">首轮一局21分，此后三局两胜 ｜ 小组第1与别组第2交叉，同组回避</span>
   </div>
   <div class="bracket" id="bracketBox"></div>
-  <p class="note ond" style="margin-top:12px">落位规则：淘汰赛按种子交叉落位（1 对末位、同组回避）。4—8 人从半决赛打起，9 人及以上从 8 强赛打起；胜者自动进入下一轮，无需手动改表。</p>
+  <p class="note ond" style="margin-top:12px">落位规则：淘汰赛按种子交叉落位（1 对末位、同组回避）。11 人及以下小组前 2 进 4 强；12—16 人小组前 2 直接进 8 强；17 人以上小组出线人数多于 8，先打一轮过渡赛（小组第 1 轮空）缩到 8 强。胜者自动进入下一轮，无需手动改表。</p>
 </section>
 
 <!-- ===== 视图：待打场次 ===== -->
@@ -916,7 +916,7 @@ body.big .sexbar button small{font-size:11px}
       <tbody id="queueBox"></tbody>
     </table>
   </div>
-  <p class="note ond" style="margin-top:12px">五天赛程：12月14—16 日每天一轮小组赛（每天 2 片场地，男女各 8 场合计 16 场），17 日起打淘汰赛，18 日季军赛、决赛。小组赛按轮次排：第 1 轮打完再打第 2 轮；各组第 1 直接晋级（4 组进 4 强、8 组进 8 强），对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
+  <p class="note ond" style="margin-top:12px">五天赛程：12月14—16 日每天一轮小组赛（每天 2 片场地，男女各 8 场合计 16 场），17 日起打淘汰赛，18 日季军赛、决赛。小组赛按轮次排：第 1 轮打完再打第 2 轮；各组前 2 进 8 强（人数超过 16 时先打一轮过渡再进 8 强），对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
 </section>
 
 <!-- ===== 视图：赛场讨论 ===== -->
@@ -1159,11 +1159,17 @@ body.big .sexbar button small{font-size:11px}
     return out;
   }
   function pickFormat(n){
-    /* 组数按“每组至少 3 人”定：2 人组只打一场就定生死，种子输一场就出局，太靠运气。
-       晋级宽：4—11 人取每组前 2（凑 4 强）；12 人起只取小组第 1。 */
-    if (n <= 11) return { g: 2, top: 2 };   /* 2 组，前 2 进 4 强 */
-    if (n <= 23) return { g: 4, top: 1 };   /* 4 组，每组 3—6 人，第 1 进 4 强 */
-    return { g: 8, top: 1 };                /* 8 组，每组 3—4 人，第 1 进 8 强 */
+    /* 组数按“每组至少 3 人”定：2 人组只打一场就定生死，太靠运气。
+       晋级按“小组赛之后就是 8 强”：
+         12—16 人 → 4 组取前 2，正好 8 人，直接 8 强；
+         17—24 人 → 4 组取前 3，出 12 人，先打一轮过渡（小组第 1 轮空）缩到 8 强，
+                    多给小组第 3 一条命，避免小组赛输一场就回家；
+         25 人以上 → 8 组取前 2，出 16 人，过渡一轮缩到 8 强；
+         11 人及以下凑不满 8 强，仍 2 组取前 2 打 4 强。 */
+    if (n <= 11) return { g: 2, top: 2 };   /* 2 组前 2 → 4 强 */
+    if (n <= 16) return { g: 4, top: 2 };   /* 4 组前 2 → 8 强 */
+    if (n <= 24) return { g: 4, top: 3 };   /* 4 组前 3 → 12 人过渡到 8 强 */
+    return { g: 8, top: 2 };                /* 8 组前 2 → 16 人过渡到 8 强 */
   }
   /* 单循环赛程：轮转法，人数奇数时每人轮空一次 */
   function rr(ids){
@@ -1226,33 +1232,49 @@ body.big .sexbar button small{font-size:11px}
     });
 
     var q = f.g * f.top;
-    var rounds = Math.round(Math.log(q) / Math.log(2));
-    var order = seedOrder(q);
-    var ko = [], prev = null, semiIds = null;
+    var pre = q > 8 ? q - 8 : 0;    /* 出线多于 8 人时先打一轮过渡，缩到 8 强 */
+    var Q = pre ? 8 : q;            /* 正赛签位：8 强或 4 强 */
+    var ko = [], preWin = {}, semiIds = null;
+    if (pre){
+      /* 过渡轮：种子靠前的轮空，其余首尾配对（12 人→(5,12)(6,11)(7,10)(8,9)；16 人→(1,16)…(8,9)） */
+      var byes = Q - pre;
+      for (var pj=0; pj<pre; pj++){
+        var hi = byes + pj + 1, lo = q - pj, pid = 'KP' + pj;
+        ko.push({ id:pid, stage:'pre', bo:1, round:0, src:[{type:'seed', v:hi}, {type:'seed', v:lo}] });
+        preWin[hi] = pid;
+      }
+    }
+    var slot = [null];
+    for (var sn=1; sn<=Q; sn++){
+      slot[sn] = preWin[sn] ? {type:'win', v:preWin[sn]} : {type:'seed', v:sn};
+    }
+    var rounds = Math.round(Math.log(Q) / Math.log(2));
+    var order = seedOrder(Q);
+    var prev = null;
     for (var rd=0; rd<rounds; rd++){
-      var cnt = q / Math.pow(2, rd+1);
+      var cnt = Q / Math.pow(2, rd+1);
       var ids = [];
       for (var j=0;j<cnt;j++){
         var id = (cnt === 1) ? 'KF' : ('K' + (cnt*2) + '-' + j);
         var stage = (cnt === 1) ? 'final' : (cnt === 2 ? 'sf' : 'qf');
         var src;
         if (rd === 0){
-          src = [{type:'seed', v:order[2*j]}, {type:'seed', v:order[2*j+1]}];
+          src = [slot[order[2*j]], slot[order[2*j+1]]];
         } else {
           src = [{type:'win', v:prev[2*j]}, {type:'win', v:prev[2*j+1]}];
         }
-        // 首轮一局 21 分；半决赛起三局两胜（4 人制首轮即半决赛）
-        ko.push({ id:id, stage:stage, bo:(stage==='qf' ? 1 : 3), src:src, round:rd });
+        // 过渡轮、8 强一局 21 分；半决赛起三局两胜（4 人制首轮即半决赛）
+        ko.push({ id:id, stage:stage, bo:(stage==='qf' ? 1 : 3), src:src, round:(pre ? rd+1 : rd) });
         ids.push(id);
       }
       if (cnt === 2) semiIds = ids;
       prev = ids;
     }
     if (rounds >= 2 && semiIds){
-      ko.push({ id:'K3', stage:'third', bo:3, src:[{type:'lose', v:semiIds[0]}, {type:'lose', v:semiIds[1]}], round:rounds });
+      ko.push({ id:'K3', stage:'third', bo:3, src:[{type:'lose', v:semiIds[0]}, {type:'lose', v:semiIds[1]}], round:rounds + (pre?1:0) });
     }
 
-    return { roster:roster, groups:groups, gm:gm, ko:ko, q:q, total:gm.length + q - 1 + (rounds>=2?1:0), letters:groups.map(function(g){return g.g;}), format:f };
+    return { roster:roster, groups:groups, gm:gm, ko:ko, q:q, pre:pre, total:gm.length + ko.length, letters:groups.map(function(g){return g.g;}), format:f };
   }
 
   function bind(st){
@@ -1414,13 +1436,14 @@ body.big .sexbar button small{font-size:11px}
   function qualifiersOf(st){
     var p = bind(st);
     if (!allGroupsDone(st)) return [];
-    var seeds = [], runners = [];
+    var seeds = [], runners = [], thirds = [];
     p.groups.forEach(function(gr){
       var ord = orderGroup(gr.g, st);
       if (ord[0]) seeds.push(ord[0].id);
       if (p.format.top > 1 && ord[1]) runners.push(ord[1].id);
+      if (p.format.top > 2 && ord[2]) thirds.push(ord[2].id);
     });
-    return seeds.concat(runners);
+    return seeds.concat(runners, thirds);
   }
 
   /* ---------- 淘汰赛 ---------- */
@@ -1447,8 +1470,8 @@ body.big .sexbar button small{font-size:11px}
     return sides(def);
   }
 
-  var PRI = { FIRST:1, SECOND:2, THIRD:3, FOURTH:4, L4:5, L8:6, QUAL:7, GROUPOUT:8, PENDING:9 };
-  var LAB = { FIRST:'冠军', SECOND:'亚军', THIRD:'第3名', FOURTH:'第4名', L8:'八强', L4:'四强', QUAL:'在赛', GROUPOUT:'未出线', PENDING:'待赛' };
+  var PRI = { FIRST:1, SECOND:2, THIRD:3, FOURTH:4, L4:5, L8:6, L16:7, QUAL:8, GROUPOUT:9, PENDING:10 };
+  var LAB = { FIRST:'冠军', SECOND:'亚军', THIRD:'第3名', FOURTH:'第4名', L8:'八强', L16:'过渡轮', L4:'四强', QUAL:'在赛', GROUPOUT:'未出线', PENDING:'待赛' };
 
   function stageMap(st){
     var m = {};
@@ -1458,7 +1481,8 @@ body.big .sexbar button small{font-size:11px}
       if (!w) return;
       var ss = koSides(d, st);
       var win = w==='a' ? ss[0] : ss[1], lose = w==='a' ? ss[1] : ss[0];
-      if (d.stage === 'qf') put(lose, 'L8');
+      if (d.stage === 'pre') put(lose, 'L16');
+      else if (d.stage === 'qf') put(lose, 'L8');
       else if (d.stage === 'sf') put(lose, 'L4');
       else if (d.stage === 'third'){ put(win,'THIRD'); put(lose,'FOURTH'); }
       else if (d.stage === 'final'){ put(win,'FIRST'); put(lose,'SECOND'); }
@@ -1561,6 +1585,7 @@ body.big .sexbar button small{font-size:11px}
   function stageLabelOf(def){
     if (!def) return '';
     if (def.stage === 'group') return def.g + '组 第' + (def.r+1) + '轮';
+    if (def.stage === 'pre') return '过渡轮';
     if (def.stage === 'qf') return '8强';
     if (def.stage === 'sf') return '半决赛';
     if (def.stage === 'third') return '季军赛';
@@ -1923,9 +1948,11 @@ body.big .sexbar button small{font-size:11px}
       if (!T.PLAN.ko.length) rn2.textContent = '单循环：所有场次打完后，名次就是最终名次；胜 2 分、负 1 分、弃权 0 分。';
       else {
         var hasQF = T.PLAN.ko.some(function(k){ return k.stage === 'qf'; });
+        var hasPre = T.PLAN.ko.some(function(k){ return k.stage === 'pre'; });
         rn2.textContent = '阶段说明：冠军／亚军／第3名／第4名为最终名次；'
           + '四强＝半决赛负者（季军赛前并列3—4名）；'
           + (hasQF ? '八强＝8强赛负者（并列5—8名）；' : '')
+          + (hasPre ? '过渡轮＝小组出线后第一轮淘汰赛的负者；' : '')
           + '未出线＝小组赛被淘汰（名次并列在出线名额之后）；“在赛”表示还在赛程中。';
       }
     }
@@ -2050,7 +2077,7 @@ body.big .sexbar button small{font-size:11px}
 
   function skelGroups(){
     var frag = document.createDocumentFragment();
-    var tip = el('div','note ond','预设赛程 · 32 人 / 8 组 × 4 人：每组单循环 6 场，小组赛共 48 场；加 8 强淘汰赛，共 56 场。各组第 1 名进 8 强。导入名单后自动按真实人数和姓名重排。');
+    var tip = el('div','note ond','预设赛程 · 32 人 / 8 组 × 4 人：每组单循环 6 场，小组赛共 24 场；各组前 2 出线打一轮过渡（16 进 8）8 场，再接 8 强 4 场、半决赛 2 场、季军赛和决赛各 1 场，共 40 场。导入名单后自动按真实人数和姓名重排。');
     tip.style.cssText = 'margin:4px 0 12px;line-height:1.7';
     frag.append(tip);
     var wrap = el('div','gskel');
@@ -2168,7 +2195,7 @@ body.big .sexbar button small{font-size:11px}
 
   function skelBracket(){
     var frag = document.createDocumentFragment();
-    var tip = el('div','note ond','按 32 人预设 8 强：各组第 1 名交叉对阵（A1-H1、D1-E1、B1-G1、C1-F1），一局 21 分；半决赛起三局两胜。导入名单后会按实际人数自动重排。');
+    var tip = el('div','note ond','按 32 人预设：8 组 × 4 人，各组第 1 对别组第 2（A1-H2、B1-G2、C1-F2、D1-E2…，同组回避），先打 8 场过渡赛（16 进 8），一局 21 分；8 强起一局 21 分，半决赛起三局两胜。导入名单后会按实际人数自动重排。');
     tip.style.cssText = 'margin:4px 0 12px;line-height:1.75';
     frag.append(tip);
     var box = el('div','bskel');
@@ -2185,9 +2212,13 @@ body.big .sexbar button small{font-size:11px}
       d.append(tag);
       return d;
     }
+    var c0 = el('div','bcol'); c0.append(el('div','bcol-h','过渡轮（16 进 8）· 共 8 场'));
+    var b0 = el('div','bcol-body');
+    [['A1','H2'],['B1','G2'],['C1','F2'],['D1','E2']].forEach(function(pp){ b0.append(ph(pp[0], pp[1], '过渡轮')); });
+    c0.append(b0);
     var c1 = el('div','bcol'); c1.append(el('div','bcol-h','8 强 · 一局21分'));
     var b1 = el('div','bcol-body');
-    [['A1','H1'],['D1','E1'],['B1','G1'],['C1','F1']].forEach(function(pp){ b1.append(ph(pp[0], pp[1], '8 强')); });
+    for (var i=0;i<4;i++) b1.append(ph('待定','待定','8 强'));
     c1.append(b1);
     var c2 = el('div','bcol'); c2.append(el('div','bcol-h','半决赛 · 三局两胜'));
     var b2 = el('div','bcol-body'); b2.append(ph('待定','待定','半决赛')); b2.append(ph('待定','待定','半决赛')); c2.append(b2);
@@ -2199,7 +2230,7 @@ body.big .sexbar button small{font-size:11px}
     var med = el('div','medal'); med.append(el('span','','1'));
     var who = el('div','who'); who.append(el('span','lab','冠 军'), el('span','n','待定'));
     ch.append(med, who); b4.append(ch); c4.append(b4);
-    box.append(c1, c2, c3, c4);
+    box.append(c0, c1, c2, c3, c4);
     frag.append(box);
     return frag;
   }
@@ -2213,10 +2244,12 @@ body.big .sexbar button small{font-size:11px}
       else if (!T.PLAN.ko.length) bh.textContent = '不满 4 人 ｜ 单组单循环，不设淘汰赛';
       else {
         var hasQF = T.PLAN.ko.some(function(k){ return k.stage === 'qf'; });
-        var gN = T.PLAN.format.g;
-        var first = hasQF ? '首轮（8强赛）一局21分，此后三局两胜 ｜ ' : '首轮即半决赛，三局两胜 ｜ ';
-        bh.textContent = first + (T.PLAN.format.top > 1
-          ? '小组第1与别组第2交叉，同组回避'
+        var hasPre = T.PLAN.pre > 0;
+        var gN = T.PLAN.format.g, tp = T.PLAN.format.top;
+        var first = hasPre ? ('先打过渡轮（' + T.PLAN.q + ' 人进 8）一局21分，8 强起一局21分、半决赛起三局两胜 ｜ ')
+          : hasQF ? '首轮（8强赛）一局21分，此后三局两胜 ｜ ' : '首轮即半决赛，三局两胜 ｜ ';
+        bh.textContent = first + (tp > 2 ? '小组前 3 出线，小组第 1 轮空'
+          : tp > 1 ? '小组前 2 交叉，同组回避'
           : (gN + ' 个小组第 1 交叉，同组回避'));
       }
     }
@@ -2243,10 +2276,14 @@ body.big .sexbar button small{font-size:11px}
     });
     var cols = [];
     rounds.forEach(function(ids, ri){
-      var first = ids.length * 2;
-      var h = first === 8 ? '8 强 · 一局21分' : first === 4 ? '半决赛 · 三局两胜' : first === 2 ? '决赛 / 季军赛 · 三局两胜' : (first + ' 强');
+      var d0 = T.defOf(ids[0]);
+      var stg = d0 ? d0.stage : 'qf';
+      var h = stg === 'pre' ? ('过渡轮（' + T.PLAN.q + ' 进 8）· 一局21分')
+        : stg === 'sf' ? '半决赛 · 三局两胜'
+        : stg === 'final' ? '决赛 / 季军赛 · 三局两胜'
+        : '8 强 · 一局21分';
       var all = ids.slice(0, 9);
-      if (first === 2) all.push('K3');
+      if (stg === 'final') all.push('K3');
       cols.push({ h: h, ids: all });
     });
     cols.push({ h:'冠军', ids:[] });
@@ -2290,7 +2327,7 @@ body.big .sexbar button small{font-size:11px}
       if (T.isDone(state, m.id)) return;
       out.push({ id:m.id, lab:m.g + ' 组', a:m.a, b:m.b, bo:'一局 15 分' });
     });
-    var lb = { r16:'16 强', qf:'8 强', sf:'半决赛', third:'季军赛', final:'决赛' };
+    var lb = { pre:'过渡轮', r16:'16 强', qf:'8 强', sf:'半决赛', third:'季军赛', final:'决赛' };
     T.KO.forEach(function(m){
       if (T.isDone(state, m.id)) return;
       var ss = T.koSides(m, state);
@@ -2304,11 +2341,12 @@ body.big .sexbar button small{font-size:11px}
   function skelQueue(){
     var body = $('#queueBox');
     var plan = [
-      [1, '小组赛', '8 组 × 4 人，每组单循环 6 场，共 48 场', '一局 15 分'],
-      [49, '8 强赛', '4 场，各组第 1 名交叉对阵（同组回避）', '一局 21 分'],
-      [53, '半决赛', '2 场', '三局两胜'],
-      [55, '决赛', '1 场', '三局两胜'],
-      [56, '季军赛', '1 场，半决赛负者', '三局两胜']
+      [1, '小组赛', '8 组 × 4 人，每组单循环 6 场，共 24 场', '一局 15 分'],
+      [25, '过渡轮', '8 场，各组前 2 交叉（16 进 8），一局 21 分', '一局 21 分'],
+      [33, '8 强赛', '4 场，胜者进半决赛', '一局 21 分'],
+      [37, '半决赛', '2 场', '三局两胜'],
+      [39, '决赛', '1 场', '三局两胜'],
+      [40, '季军赛', '1 场，半决赛负者', '三局两胜']
     ];
     plan.forEach(function(p, i){
       var tr = el('tr');
@@ -2327,7 +2365,7 @@ body.big .sexbar button small{font-size:11px}
     });
     var oldTip = document.getElementById('queueSkelTip');
     if (oldTip && oldTip.parentNode) oldTip.parentNode.removeChild(oldTip);
-    var tip = el('div','note ond','按 32 人预设 56 场：导入名单后自动换成真实场次和姓名。');
+    var tip = el('div','note ond','按 32 人预设 40 场：导入名单后自动换成真实场次和姓名。');
     tip.id = 'queueSkelTip';
     tip.style.cssText = 'margin:10px 2px 0;line-height:1.7';
     var host = $('#queueHint');
