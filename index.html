@@ -916,7 +916,7 @@ body.big .sexbar button small{font-size:11px}
       <tbody id="queueBox"></tbody>
     </table>
   </div>
-  <p class="note ond" style="margin-top:12px">五天赛程：12月14—16 日每天一轮小组赛（每天 2 片场地，16 场），17 日 8 强，18 日半决赛、季军赛、决赛。小组赛按轮次排：第 1 轮打完再打第 2 轮；8 个小组第 1 直接进 8 强，淘汰赛对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
+  <p class="note ond" style="margin-top:12px">五天赛程：12月14—16 日每天一轮小组赛（每天 2 片场地，男女各 8 场合计 16 场），17 日起打淘汰赛，18 日季军赛、决赛。小组赛按轮次排：第 1 轮打完再打第 2 轮；各组第 1 直接晋级（4 组进 4 强、8 组进 8 强），对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
 </section>
 
 <!-- ===== 视图：赛场讨论 ===== -->
@@ -1159,9 +1159,11 @@ body.big .sexbar button small{font-size:11px}
     return out;
   }
   function pickFormat(n){
-    if (n <= 8) return { g: 2, top: 2 };
-    if (n <= 16) return { g: 4, top: 2 };
-    return { g: 8, top: 1 };
+    /* 组数按“每组至少 3 人”定：2 人组只打一场就定生死，种子输一场就出局，太靠运气。
+       晋级宽：4—11 人取每组前 2（凑 4 强）；12 人起只取小组第 1。 */
+    if (n <= 11) return { g: 2, top: 2 };   /* 2 组，前 2 进 4 强 */
+    if (n <= 23) return { g: 4, top: 1 };   /* 4 组，每组 3—6 人，第 1 进 4 强 */
+    return { g: 8, top: 1 };                /* 8 组，每组 3—4 人，第 1 进 8 强 */
   }
   /* 单循环赛程：轮转法，人数奇数时每人轮空一次 */
   function rr(ids){
@@ -2211,11 +2213,11 @@ body.big .sexbar button small{font-size:11px}
       else if (!T.PLAN.ko.length) bh.textContent = '不满 4 人 ｜ 单组单循环，不设淘汰赛';
       else {
         var hasQF = T.PLAN.ko.some(function(k){ return k.stage === 'qf'; });
-        bh.textContent = T.PLAN.format.top > 1
-          ? (hasQF
-              ? '首轮（8强赛）一局21分，此后三局两胜 ｜ 小组第1与别组第2交叉，同组回避'
-              : '首轮即半决赛，三局两胜 ｜ 小组第1与别组第2交叉，同组回避')
-          : '首轮（8强赛）一局21分，此后三局两胜 ｜ 8 个小组第 1 交叉，同组回避';
+        var gN = T.PLAN.format.g;
+        var first = hasQF ? '首轮（8强赛）一局21分，此后三局两胜 ｜ ' : '首轮即半决赛，三局两胜 ｜ ';
+        bh.textContent = first + (T.PLAN.format.top > 1
+          ? '小组第1与别组第2交叉，同组回避'
+          : (gN + ' 个小组第 1 交叉，同组回避'));
       }
     }
     box.style.display = state.roster.length ? '' : 'block';
