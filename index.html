@@ -181,6 +181,32 @@ button{font-family:inherit}
 .champ .who{display:flex;flex-direction:column;position:relative;z-index:1}
 .champ .who .lab{font-size:10.5px;letter-spacing:3px;color:#7A5A18;text-transform:uppercase}
 .champ .who .n{font-family:var(--serif);font-size:27px;font-weight:700;color:#3F2E08;line-height:1.25;letter-spacing:1px}
+.champ .pod2{display:flex;align-items:center;gap:10px;margin-left:auto;padding-left:18px;border-left:1px solid rgba(228,199,132,.4)}
+.champ .medal.sm{width:38px;height:38px;font-size:16px}
+.champ .who .n.sm{font-size:18px}
+
+/* 签到检录 */
+.chkin-sum{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:12px 16px;border-radius:var(--radius);background:rgba(255,255,255,.9);border:1px solid var(--rim);font-weight:700;color:#0B463B}
+.chkin-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.chkin-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.9);border:1px solid var(--rim);cursor:pointer}
+.chkin-item.off{opacity:.62}
+.chkin-item input{width:18px;height:18px;accent-color:#12705F;flex:none}
+.chkin-item .ci-name{font-weight:700;flex:1}
+.chkin-item .ci-tag{font-size:11px}
+.chkin-item.off .ci-tag{color:#B06A3A}
+.chkin-item:not(.off) .ci-tag{color:#12705F}
+
+/* 争议申诉 */
+.appeal-list{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.acard{padding:13px 15px;border-radius:12px;background:rgba(255,255,255,.9);border:1px solid var(--rim)}
+.acard.done{opacity:.7}
+.acard .atop{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-weight:700}
+.acard .ano{font-family:var(--serif);color:#0B463B}
+.acard .awhen{font-size:11px;color:#5E6B67;font-weight:500;margin-left:auto}
+.acard .abody{font-size:13px;line-height:1.6}
+.acard .abody .lab{color:#7A5A18;font-weight:700}
+.acard .afoot{display:flex;gap:8px;margin-top:8px}
+.acard .afoot button{min-height:32px;font-size:11.5px}
 
 /* 表格（磨砂玻璃板） */
 .tw{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--rim);
@@ -536,7 +562,7 @@ body.big .sec-h h2{text-shadow:0 0 18px rgba(228,199,132,.45)}
 /* ===== 只读端 / 控制端 ===== */
 .ro-card{display:none}
 body.ro .ro-card{display:block}
-body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fSync,body.ro #fWhy,body.ro #fAudit,body.ro #fHist{display:none}
+body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fSync,body.ro #fWhy,body.ro #fAudit,body.ro #fHist,body.ro #appealForm{display:none}
 body.ro #nav button[data-page="entry"],
 body.ro #nav button[data-page="setup"]{display:none}
 body.ro #p-setup .sec-h .hint{display:none}
@@ -599,6 +625,7 @@ button:active,.btn:active{filter:brightness(.97)}
   .filt button{min-height:32px;font-size:11.5px;padding:4px 11px}
   .ng input{font-size:13.5px;padding:8px 10px}
   .ng .gh{font-size:10.5px}
+  .chkin-list{grid-template-columns:1fr}
   .grow input{width:56px;max-width:56px;font-size:17px;padding:9px 4px;text-align:center}
   .sbtn{width:36px;height:40px;font-size:19px}
   .grow{gap:3px}
@@ -821,6 +848,8 @@ body.big .sexbar button small{font-size:11px}
   <button type="button" data-page="groups" aria-selected="false">小组积分</button>
   <button type="button" data-page="bracket" aria-selected="false">对阵图</button>
   <button type="button" data-page="queue" aria-selected="false">待打</button>
+  <button type="button" data-page="checkin" aria-selected="false">检录</button>
+  <button type="button" data-page="appeal" aria-selected="false">申诉</button>
   <button type="button" data-page="chat" aria-selected="false">讨论</button>
   <button type="button" data-page="entry" aria-selected="false">成绩录入</button>
   <button type="button" data-page="setup" aria-selected="false">名单与设置</button>
@@ -856,6 +885,14 @@ body.big .sexbar button small{font-size:11px}
     <div class="who">
       <span class="lab">冠 军</span>
       <span class="n" id="champName">—</span>
+    </div>
+    <div class="pod2" id="pod2Box" style="display:none">
+      <div class="medal sm"><span>2</span></div>
+      <div class="who"><span class="lab">亚军</span><span class="n sm" id="secondName">—</span></div>
+    </div>
+    <div class="pod2" id="pod3Box" style="display:none">
+      <div class="medal sm"><span>3</span></div>
+      <div class="who"><span class="lab">季军</span><span class="n sm" id="thirdName">—</span></div>
     </div>
   </div>
 
@@ -920,6 +957,43 @@ body.big .sexbar button small{font-size:11px}
     </table>
   </div>
   <p class="note ond" style="margin-top:12px">五天赛程：12月14—16 日每天一轮小组赛（每片每天排 8 场，2 片正好 16 场；场次多了加片），17 日起打淘汰赛，18 日季军赛、决赛。小组赛按轮次排：第 1 轮打完再打第 2 轮；各组前 2 进 8 强（人数超过 16 时先打一轮过渡再进 8 强），对阵在小组赛全部结束后自动出现，胜者进下一轮，无需手动改表。</p>
+</section>
+
+<!-- ===== 视图：签到检录 ===== -->
+<section class="page" id="p-checkin">
+  <div class="sec-h">
+    <h2>签到检录</h2>
+    <span class="hint" id="checkinHint">到场选手打勾，签到状态随成绩一起同步</span>
+  </div>
+  <div class="chkin-sum" id="checkinSum">—</div>
+  <div class="chkin-list" id="checkinBox"></div>
+  <p class="note ond" style="margin-top:12px">开赛前按名单逐人核对到场；未签到的选手在赛程里仍会列出，但请赛前联系确认。只读端只能查看，不能勾选。</p>
+</section>
+
+<!-- ===== 视图：争议申诉 ===== -->
+<section class="page" id="p-appeal">
+  <div class="sec-h">
+    <h2>争议申诉记录</h2>
+    <span class="hint">登记场上争议与处理结果，随成绩一并留档</span>
+  </div>
+  <div class="form" id="appealForm">
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <label class="modsw"><input type="radio" name="apSex" value="m" checked> 男单</label>
+      <label class="modsw"><input type="radio" name="apSex" value="w"> 女单</label>
+      <input id="apMatch" maxlength="24" placeholder="关联场次（如 A组第2轮 / 8强 第1场）" autocomplete="off">
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <input id="apPair" maxlength="20" placeholder="对阵：甲 vs 乙" autocomplete="off">
+      <input id="apBy" maxlength="8" placeholder="记录人（选填）" autocomplete="off">
+    </div>
+    <textarea id="apClaim" rows="2" maxlength="120" placeholder="申诉 / 争议内容（双方各执一词、判罚异议等）" autocomplete="off"></textarea>
+    <textarea id="apResult" rows="2" maxlength="120" placeholder="处理结果（裁判/老师裁定，事后补填也可）" autocomplete="off"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn p" type="button" id="apAdd">登记申诉</button>
+    </div>
+  </div>
+  <div class="appeal-list" id="appealBox"></div>
+  <p class="note ond" style="margin-top:12px">记录只作现场留档与纸质对账依据；最终判罚以裁判/老师现场裁定为准。只读端只能查看。</p>
 </section>
 
 <!-- ===== 视图：赛场讨论 ===== -->
@@ -1054,6 +1128,10 @@ body.big .sexbar button small{font-size:11px}
       <button class="btn s" type="button" id="btnPush">导出 data.json</button>
       <button class="btn s" type="button" id="btnImport">导入备份</button>
       <button class="btn s" type="button" id="btnPoster">生成分享图</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn s" type="button" id="btnCsvMatches">导出成绩册 CSV</button>
+      <button class="btn s" type="button" id="btnCsvRank">导出名次册 CSV</button>
     </div>
     <textarea id="backup" style="min-height:90px;margin-top:10px" placeholder="导出后这里会出现备份内容；粘贴别人的备份后点“导入备份”即可恢复。"></textarea>
     <div class="row" style="margin-top:8px">
@@ -1304,7 +1382,7 @@ body.big .sexbar button small{font-size:11px}
     for (var j=0;j<p.ko.length;j++) if (p.ko[j].id === id) return p.ko[j];
     return null;
   }
-  function blank(){ return { roster:[], res:{}, fin:{}, ts:0 }; }
+  function blank(){ return { roster:[], res:{}, fin:{}, ts:0, check:{} }; }
 
   /* 名单：种子分散落位，名单顺序即种子序（1 号最强）
      1~G 号分别进 A~? 的第 1 位，G+1~2G 号进第 2 位，依次类推，保证强手小组赛不同组 */
@@ -1647,7 +1725,7 @@ body.big .sexbar button small{font-size:11px}
   var OLDKEY = 'shuttle32-live-v1';
   var VIEWER = false;
   var SEX = 'm';
-  var DB = { m: T.blank(), w: T.blank() };
+  var DB = { m: T.blank(), w: T.blank(), appeals: [] };
   var state = DB[SEX];
   var cur = null;              // 当前选中的比赛
   var filter = 'pending';      // 列表筛选
@@ -1703,11 +1781,38 @@ body.big .sexbar button small{font-size:11px}
     });
     return out;
   }
+  function normCheck(c){
+    var out = {};
+    if (!c || typeof c !== 'object') return out;
+    Object.keys(c).slice(0, 32).forEach(function(k){ if (c[k] === 1 || c[k] === true) out[k] = 1; });
+    return out;
+  }
+  function normAppeals(a){
+    var out = [];
+    if (!Array.isArray(a)) return out;
+    a.slice(0, 50).forEach(function(x){
+      if (!x || typeof x !== 'object') return;
+      out.push({
+        id: String(x.id || Date.now() + Math.floor(Math.random()*1000)),
+        ts: Number(x.ts) || Date.now(),
+        sex: x.sex === 'w' ? 'w' : 'm',
+        match: String(x.match || '').slice(0, 24),
+        pair: String(x.pair || '').slice(0, 20),
+        a: String(x.a || '').slice(0, 8),
+        b: String(x.b || '').slice(0, 8),
+        by: String(x.by || '').slice(0, 8),
+        claim: String(x.claim || '').slice(0, 120),
+        result: String(x.result || '').slice(0, 120),
+        done: !!x.done
+      });
+    });
+    return out;
+  }
   function norm(st){
     st = st || {};
     var rs = Array.isArray(st.roster) ? st.roster : [];
     var ts = Number(st.ts);
-    return { roster: rs.slice(0,32).map(function(x){ return String(x == null ? '' : x).slice(0,8); }), res: normRes(st.res), fin: normFin(st.fin), ts: isFinite(ts) ? ts : 0, agree: !!st.agree };
+    return { roster: rs.slice(0,32).map(function(x){ return String(x == null ? '' : x).slice(0,8); }), res: normRes(st.res), fin: normFin(st.fin), ts: isFinite(ts) ? ts : 0, agree: !!st.agree, check: normCheck(st.check) };
   }
   function snapshot(){ return JSON.stringify({ m: DB.m, w: DB.w }); }
   function legacyToState(s){
@@ -1721,11 +1826,14 @@ body.big .sexbar button small{font-size:11px}
   }
   function maxTs(){ return Math.max(DB.m.ts || 0, DB.w.ts || 0); }
 
+  function storeLocal(){
+    try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w, appeals:DB.appeals })); } catch(e){}
+  }
   function persist(silent, label){
     var before = prevSnap;
     state.ts = Date.now();
     DB[SEX] = state;
-    try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+    storeLocal();
     var now = snapshot();
     if (!undoLock && before && before !== now){
       undoStack.push(before);
@@ -1759,6 +1867,7 @@ body.big .sexbar button small{font-size:11px}
     var ts = Math.max(payload.m.ts || 0, payload.w.ts || 0);
     if (ts <= maxTs() && (Object.keys(DB.m.res).length || Object.keys(DB.w.res).length)) return;
     DB.m = norm(payload.m); DB.w = norm(payload.w);
+    DB.appeals = normAppeals(payload.appeals);
     state = DB[SEX];
     T.bind(state);
     if (cur && !T.defOf(cur.id)) cur = null;
@@ -1932,14 +2041,17 @@ body.big .sexbar button small{font-size:11px}
     var ph = $('#printHead'); if (ph) ph.textContent = '校羽毛球赛 · ' + (SEX==='m'?'男子单打':'女子单打') + ' · 已完成 ' + done + '/' + total + ' 场';
 
     var sm = T.stageMap(state);
-    var champ = null;
-    for (var id in sm) if (sm[id]==='FIRST') champ = id;
+    var champ = null, second = null, third = null;
+    for (var id in sm){ if (sm[id]==='FIRST') champ = id; else if (sm[id]==='SECOND') second = id; else if (sm[id]==='THIRD') third = id; }
     if (!champ && !T.PLAN.ko.length && T.allGroupsDone(state)){
       var lr = T.rankRows(state); if (lr.length) champ = lr[0].id;   // 2—3 人单循环：第一名即冠军
     }
     var box = $('#champBox');
     if (champ){ box.classList.add('on'); $('#champName').textContent = nm(champ); }
     else box.classList.remove('on');
+    var p2 = $('#pod2Box'), p3 = $('#pod3Box');
+    if (p2){ p2.style.display = second ? 'flex' : 'none'; if (second) $('#secondName').textContent = nm(second); }
+    if (p3){ p3.style.display = third ? 'flex' : 'none'; if (third) $('#thirdName').textContent = nm(third); }
   }
 
   /* ---------- 渲染：排名 ---------- */
@@ -2717,7 +2829,7 @@ body.big .sexbar button small{font-size:11px}
       in1.type='text'; in1.maxLength=8; in1.placeholder='A1 待填'; in1.value=state.roster[0] || '';
       in1.oninput = function(){
         state.roster[0] = this.value; state.ts = Date.now();
-        try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+        storeLocal();
         if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
       };
       ng1.append(in1); grid.append(ng1);
@@ -2741,7 +2853,7 @@ body.big .sexbar button small{font-size:11px}
           return function(){
             state.roster[k] = this.value;
             state.ts = Date.now();
-            try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+            storeLocal();
             if (typeof schedulePush === 'function' && !VIEWER) schedulePush();
             if (nameTimer) clearTimeout(nameTimer);
             nameTimer = setTimeout(function(){
@@ -2851,6 +2963,8 @@ body.big .sexbar button small{font-size:11px}
     renderTicker();
     paintSexBar();
     if ($('#p-setup').classList.contains('on')) { renderNames(); renderAudit(); renderHist(); }
+    if ($('#p-checkin').classList.contains('on')) { renderCheckin(); }
+    if ($('#p-appeal').classList.contains('on')) { renderAppeals(); }
     if (typeof paintLiveState === 'function') paintLiveState();
     if (typeof paintBk === 'function') paintBk();
   }
@@ -2964,6 +3078,110 @@ body.big .sexbar button small{font-size:11px}
     });
   }
 
+  /* ---------- 签到检录 ---------- */
+  function renderCheckin(){
+    var box = $('#checkinBox'), sum = $('#checkinSum'); if (!box) return;
+    box.innerHTML = '';
+    var roster = state.roster || [];
+    var check = state.check || {};
+    if (!roster.length){
+      box.append(el('div','hint2','还没有名单，先去「名单与设置」导入。'));
+      if (sum) sum.textContent = '—';
+      return;
+    }
+    var arrived = 0;
+    roster.forEach(function(name, i){
+      var on = !!check[i];
+      if (on) arrived++;
+      var item = el('div','chkin-item' + (on ? '' : ' off'));
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = on; cb.disabled = VIEWER;
+      cb.onchange = function(){
+        if (VIEWER){ toast('只读端不能签到'); cb.checked = on; return; }
+        if (cb.checked){ state.check[i] = 1; } else { delete state.check[i]; }
+        persist(false, '签到检录');
+      };
+      var nmSpan = el('span','ci-name', name || ('选手 ' + (i + 1)));
+      var tag = el('span','ci-tag', on ? '已签到' : '未签到');
+      item.append(cb, nmSpan, tag);
+      item.onclick = function(e){ if (e.target !== cb) cb.click(); };
+      box.append(item);
+    });
+    if (sum) sum.textContent = '已签到 ' + arrived + ' / ' + roster.length + ' 人'
+      + (arrived < roster.length ? '，未到 ' + (roster.length - arrived) + ' 人' : '，全部到齐');
+  }
+
+  /* ---------- 争议申诉 ---------- */
+  function appealLabRow(lab, val){
+    var d = el('div','');
+    d.append(el('span','lab', lab));
+    d.append(document.createTextNode(val || '—'));
+    return d;
+  }
+  function renderAppeals(){
+    var box = $('#appealBox'); if (!box) return;
+    box.innerHTML = '';
+    var list = (DB.appeals || []).slice().sort(function(a, b){ return b.ts - a.ts; });
+    if (!list.length){
+      box.append(el('div','hint2','还没有申诉记录。场上出现争议时，在这里登记留档。'));
+      return;
+    }
+    list.forEach(function(x, idx){
+      var card = el('div','acard' + (x.done ? ' done' : ''));
+      var top = el('div','atop');
+      top.append(el('span','ano', '#' + (list.length - idx)));
+      top.append(el('span','', (x.sex === 'w' ? '女单' : '男单') + (x.match ? ' · ' + x.match : '')));
+      top.append(el('span','awhen', hhmm(x.ts) + (x.by ? ' · 记录:' + x.by : '')));
+      card.append(top);
+      var body = el('div','abody');
+      var pair = x.pair || ((x.a || '') + (x.b ? ' vs ' + x.b : ''));
+      if (pair) body.append(appealLabRow('对阵：', pair));
+      body.append(appealLabRow('申诉：', x.claim));
+      body.append(appealLabRow('处理：', x.done ? x.result : '待裁定'));
+      card.append(body);
+      if (!VIEWER){
+        var foot = el('div','afoot');
+        var tgl = el('button','btn s', x.done ? '还原为待处理' : '标记已处理');
+        tgl.onclick = function(){ toggleAppeal(x.id); };
+        var del = el('button','btn g','删除');
+        del.onclick = function(){ if (!confirm('删掉这条申诉记录？')) return; delAppeal(x.id); };
+        foot.append(tgl, del);
+        card.append(foot);
+      }
+      box.append(card);
+    });
+  }
+  function toggleAppeal(id){
+    var x = (DB.appeals || []).find(function(a){ return a.id === id; });
+    if (!x) return;
+    x.done = !x.done;
+    persist(false, '申诉处理');
+    renderAppeals();
+  }
+  function delAppeal(id){
+    DB.appeals = (DB.appeals || []).filter(function(a){ return a.id !== id; });
+    persist(false, '删除申诉');
+    renderAppeals();
+  }
+  $('#apAdd').onclick = function(){
+    if (VIEWER){ toast('只读端不能登记申诉'); return; }
+    var sexEl = document.querySelector('input[name=apSex]:checked');
+    var sex = sexEl ? sexEl.value : 'm';
+    var match = $('#apMatch').value.trim();
+    var pair = $('#apPair').value.trim();
+    var by = $('#apBy').value.trim();
+    var claim = $('#apClaim').value.trim();
+    var result = $('#apResult').value.trim();
+    if (!claim){ toast('先写申诉 / 争议内容'); return; }
+    DB.appeals.push({ id: String(Date.now()) + Math.floor(Math.random() * 1000), ts: Date.now(),
+      sex: sex, match: match, pair: pair, by: by, claim: claim, result: result, done: false });
+    $('#apMatch').value = ''; $('#apPair').value = ''; $('#apBy').value = '';
+    $('#apClaim').value = ''; $('#apResult').value = '';
+    persist(false, '申诉记录');
+    renderAppeals();
+    toast('已登记申诉记录');
+  };
+
   /* ---------- 分享图 ---------- */
   function makePoster(){
     T.bind(state);
@@ -3058,7 +3276,7 @@ body.big .sexbar button small{font-size:11px}
   /* ---------- 导航 ---------- */
   function go(page){
     if (VIEWER && (page === 'entry' || page === 'setup')) page = 'rank';
-    ['rank','groups','bracket','queue','chat','entry','setup'].forEach(function(k){
+    ['rank','groups','bracket','queue','checkin','appeal','chat','entry','setup'].forEach(function(k){
       $('#p-'+k).classList.toggle('on', k===page);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){
@@ -3066,6 +3284,8 @@ body.big .sexbar button small{font-size:11px}
     });
     if (page === 'setup') { renderNames(); renderAudit(); renderHist(); }
     if (page === 'entry') { renderList(); renderPanel(); }
+    if (page === 'checkin') { renderCheckin(); }
+    if (page === 'appeal') { renderAppeals(); }
     try { history.replaceState(null, '', '#v=' + page); } catch(e){}
     window.scrollTo({ top:0, behavior:'auto' });
     /* 先切类：讨论页会把顶部品牌条压薄，导航条的 sticky 位置必须跟着重算，否则会悬在半空 */
@@ -3102,7 +3322,7 @@ body.big .sexbar button small{font-size:11px}
   });
   window.addEventListener('hashchange', function(){
     var hv = /[#&]v=(\w+)/.exec(location.hash);
-    if (hv && ['rank','groups','bracket','queue','chat','entry','setup'].indexOf(hv[1]) >= 0){
+    if (hv && ['rank','groups','bracket','queue','checkin','appeal','chat','entry','setup'].indexOf(hv[1]) >= 0){
       stopReel(); go(hv[1]);
     }
     var wq = /[?&]who=([A-H][1-8])/.exec(location.search);
@@ -3140,6 +3360,7 @@ body.big .sexbar button small{font-size:11px}
     }
     DB[SEX] = state;
     state.roster = lines;
+    state.check = {};
     state.agree = true;
     cur = null;
     persist(false,'导入名单'); renderNames(); renderAll();
@@ -3154,6 +3375,7 @@ body.big .sexbar button small{font-size:11px}
     state.roster = all;
     state.res = {};
     state.fin = {};
+    state.check = {};
     persist(false,'随机抽签'); renderNames(); renderAll(); toast('已随机抽签，种子顺序已打乱');
   };
   $('#btnShare').onclick = function(){
@@ -3190,6 +3412,7 @@ body.big .sexbar button small{font-size:11px}
       var s = parseBackup(t);
       if (s && s.m && s.w){
         DB.m = norm(s.m); DB.w = norm(s.w);
+        DB.appeals = normAppeals(s.appeals);
         state = DB[SEX];
         cur = null;
       } else if (s && s.names && s.res){
@@ -3218,7 +3441,7 @@ body.big .sexbar button small{font-size:11px}
   /* ---------- 落盘备份：自动写文件 / 下载 / 从文件恢复 ---------- */
   function plainBackup(){
     DB[SEX] = state;
-    var o = { v:2, app:'badminton-live', ts:Date.now(), m:DB.m, w:DB.w };
+    var o = { v:2, app:'badminton-live', ts:Date.now(), m:DB.m, w:DB.w, appeals:DB.appeals };
     try { var h = readHist(); if (h && h.length) o.hist = h.slice(0, 6); } catch(e){}
     return o;
   }
@@ -3501,7 +3724,7 @@ body.big .sexbar button small{font-size:11px}
       if (el) el.value = '';
       cancelPush();
       exitRO();
-      DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX] = T.blank(); cur = null;
+      DB.m = T.blank(); DB.w = T.blank(); DB.appeals = []; state = DB[SEX] = T.blank(); cur = null;
       undoStack = []; prevSnap = snapshot();
       renderNames(); renderAll(); go('setup');
       toast('已验令牌，这台设备变回记分台；录名单后才会同步到线上');
@@ -3625,7 +3848,7 @@ body.big .sexbar button small{font-size:11px}
           var remoteN = 0;
           if (j && j.content){ try { var dj = dec(j.content); remoteN = ((dj.m&&dj.m.roster)||[]).length + ((dj.w&&dj.w.roster)||[]).length; } catch(e){ remoteN = 0; } }
           if (localN === 0 && remoteN > 0){ var ne = new Error('本机名单是空的，线上已有 ' + remoteN + ' 人；为避免清空线上名单，这次不上传。请先「从线上恢复并接管」'); ne.noretry = true; return Promise.reject(ne); }
-          DB[SEX] = state; var payload = JSON.stringify({ v:2, m: DB.m, w: DB.w, ts: Date.now() });
+          DB[SEX] = state; var payload = JSON.stringify({ v:2, m: DB.m, w: DB.w, appeals: DB.appeals, ts: Date.now() });
           var body = { message: 'sync ' + new Date().toLocaleString('zh-CN'), content: toB64(payload), branch: 'main' };
           if (j && j.sha) body.sha = j.sha;
           return fetch(api, {
@@ -3734,6 +3957,59 @@ body.big .sexbar button small{font-size:11px}
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
     toast('已下载 data.json，传到 GitHub 仓库根目录即可');
   };
+
+  /* ---------- CSV 导出（成绩册 / 名次册，Excel/WPS 直接打开） ---------- */
+  function csvCell(v){
+    var s = String(v == null ? '' : v);
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function downloadCSV(filename, rows){
+    var lines = rows.map(function(r){ return r.map(csvCell).join(','); });
+    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+  }
+  function exportMatchesCSV(){
+    var rows = [['项目', '阶段', '对阵', '比分', '胜方', '备注']];
+    ['m', 'w'].forEach(function(sx){
+      var st = DB[sx]; if (!st || !st.roster || !st.roster.length) return;
+      var sexLab = sx === 'm' ? '男单' : '女单';
+      T.bind(st);
+      T.GM.concat(T.KO).forEach(function(def){
+        var r = st.res[def.id];
+        var ss = def.stage === 'group' ? [def.a, def.b] : T.koSides(def, st);
+        if (!ss || !ss[0] || !ss[1]) return;
+        var w = r ? T.winnerOf(r, def) : null;
+        var winName = w ? T.nameOf(st, w === 'a' ? ss[0] : ss[1]) : '';
+        rows.push([sexLab, T.stageLabelOf(def), T.nameOf(st, ss[0]) + ' vs ' + T.nameOf(st, ss[1]),
+          r ? scoreText(r, def) : '未打', winName, (r && r.fo) ? '弃权' : '']);
+      });
+    });
+    if (rows.length === 1){ toast('还没有名单和成绩可导出'); return; }
+    downloadCSV('成绩册.csv', rows);
+    toast('已导出成绩册 CSV');
+  }
+  function exportRankCSV(){
+    var rows = [['项目', '名次', '选手', '小组', '阶段', '胜-负', '积分', '净胜分']];
+    ['m', 'w'].forEach(function(sx){
+      var st = DB[sx]; if (!st || !st.roster || !st.roster.length) return;
+      var sexLab = sx === 'm' ? '男单' : '女单';
+      T.bind(st);
+      T.rankRows(st).forEach(function(r){
+        rows.push([sexLab, r.rankLab, T.nameOf(st, r.id), r.g, r.stageLab,
+          r.w + '-' + r.l, r.pts, r.net]);
+      });
+    });
+    if (rows.length === 1){ toast('还没有排名可导出'); return; }
+    downloadCSV('名次册.csv', rows);
+    toast('已导出名次册 CSV');
+  }
+  $('#btnCsvMatches').onclick = exportMatchesCSV;
+  $('#btnCsvRank').onclick = exportRankCSV;
   $('#btnReset').onclick = function(){
     if (VIEWER){ toast('只读端不能清空成绩'); return; }
     if (!confirm('清空当前性别（' + (SEX==='m'?'男单':'女单') + '）的全部比分？名单保留。')) return;
@@ -3742,7 +4018,7 @@ body.big .sexbar button small{font-size:11px}
   $('#btnResetAll').onclick = function(){
     if (VIEWER){ toast('只读端不能重置名单'); return; }
     if (!confirm('男女两个项目的名单和成绩都清空，回到初始状态？')) return;
-    DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX]; cur = null;
+    DB.m = T.blank(); DB.w = T.blank(); DB.appeals = []; state = DB[SEX]; cur = null;
     persist(false,'重置全部'); undoStack = []; prevSnap = snapshot(); try { localStorage.removeItem(HKEY); } catch(e){}
     renderNames(); renderAll(); toast('男女名单与成绩都已重置');
   };
@@ -3766,7 +4042,7 @@ body.big .sexbar button small{font-size:11px}
     } catch(e){}
     TOKEN = ''; try { localStorage.removeItem(TOKKEY); } catch(e){}
     tokMsg('已交还控制权，本机不再自动上传。');
-    DB.m = T.blank(); DB.w = T.blank();
+    DB.m = T.blank(); DB.w = T.blank(); DB.appeals = [];
     state = DB[SEX] = T.blank();
     if (liveTimer){ clearInterval(liveTimer); liveTimer = null; }
     setRO('live');
@@ -3967,6 +4243,7 @@ body.big .sexbar button small{font-size:11px}
         var o = JSON.parse(saved);
         if (o && o.m && o.w){
           DB.m = norm(o.m); DB.w = norm(o.w);
+          DB.appeals = normAppeals(o.appeals);
           state = DB[SEX]; hasLocal = true;
         }
       }
@@ -3999,7 +4276,7 @@ body.big .sexbar button small{font-size:11px}
     renderAll();
     prevSnap = snapshot();
     var v = /[#&]v=(\w+)/.exec(location.hash) || /[?&]v=(\w+)/.exec(q);
-    if (v && ['rank','groups','bracket','queue','chat','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
+    if (v && ['rank','groups','bracket','queue','checkin','appeal','chat','entry','setup'].indexOf(v[1]) >= 0) go(v[1]);
     var mm = /[?&]m=([A-Za-z0-9\-]+)/.exec(q);
     if (mm && T.defOf(mm[1])) { cur = T.defOf(mm[1]); renderList(); renderPanel(); }
     var wq = /[?&]who=([A-H][1-8])/.exec(q);
@@ -4103,7 +4380,7 @@ body.big .sexbar button small{font-size:11px}
       quietRender = true;
       try { renderAll(); } finally { quietRender = false; }
       /* 拉下来的这份就是最新，顺手写成本地缓存：下次打开页面先显示这一份，不会先闪一下旧名单 */
-      try { localStorage.setItem(KEY, JSON.stringify({ v:2, sex:SEX, m:DB.m, w:DB.w })); } catch(e){}
+      storeLocal();
       if (diffN && hadRes && !VIEWER && Date.now() - rosterWarned > 60000){
         rosterWarned = Date.now();
         toast('线上名单被另一处改过（' + diffN + ' 个位置），已按线上覆盖；请核对已录成绩是不是还对应本人。');
