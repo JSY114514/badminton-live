@@ -379,6 +379,8 @@ textarea{
 }
 textarea:focus{outline:none;border-color:var(--emerald-3);box-shadow:0 0 0 3px rgba(30,138,117,.16)}
 .row{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
+.agreeRow{display:flex;gap:9px;align-items:flex-start;margin-top:11px;padding:10px 11px;border:1px solid rgba(6,36,30,.14);border-radius:var(--radius-s);background:rgba(255,255,255,.55);font-size:11.5px;line-height:1.8;color:var(--ink-2)}
+.agreeRow input{margin-top:5px;flex:0 0 auto;width:15px;height:15px;accent-color:var(--emerald)}
 .note{font-size:11px;color:var(--muted);line-height:1.9}
 .note.ond{color:rgba(255,255,255,.82)}
 #p-rank .note,#p-groups .note,#p-bracket .note,#p-queue .note{color:rgba(240,250,246,.66)}
@@ -1026,6 +1028,10 @@ body.big .sexbar button small{font-size:11px}
     <h3>① 批量导入名单（当前：<span id="bulkSex">男单</span>，最多 32 人）</h3>
     <div class="sub">每行一个名字，系统按人数自动分组：2—3 人只排一组单循环（不设淘汰），4—8 人分 2 组、9—16 人分 4 组、17—32 人分 8 组；组内单循环，每组前 1—2 名进淘汰赛。<b>名单顺序＝种子序</b>：最前面的几个人（人数等于组数）就是 1、2、3…号种子，依次分散到各组；每组第一个格就是种子位，强手小组赛不会碰面。</div>
     <textarea id="bulk" placeholder="张三&#10;李四&#10;王五&#10;……（一行一个人，男女分开各自导入）"></textarea>
+    <label class="agreeRow" id="agreeRow">
+      <input type="checkbox" id="agreeChk">
+      <span>我已阅读并同意《参赛免责声明》：自愿参赛并自评身体状况适合剧烈运动；因个人身体原因、自身失误或故意、重大过失造成的损伤损失由本人承担。<b>未勾选不能导入名单。</b></span>
+    </label>
     <div class="row">
       <button class="btn p" type="button" id="btnBulk">导入名单</button>
       <button class="btn s" type="button" id="btnShuffle">随机抽签（会打乱种子序）</button>
@@ -1695,7 +1701,7 @@ body.big .sexbar button small{font-size:11px}
     st = st || {};
     var rs = Array.isArray(st.roster) ? st.roster : [];
     var ts = Number(st.ts);
-    return { roster: rs.slice(0,32).map(function(x){ return String(x == null ? '' : x).slice(0,8); }), res: normRes(st.res), fin: normFin(st.fin), ts: isFinite(ts) ? ts : 0 };
+    return { roster: rs.slice(0,32).map(function(x){ return String(x == null ? '' : x).slice(0,8); }), res: normRes(st.res), fin: normFin(st.fin), ts: isFinite(ts) ? ts : 0, agree: !!st.agree };
   }
   function snapshot(){ return JSON.stringify({ m: DB.m, w: DB.w }); }
   function legacyToState(s){
@@ -3107,9 +3113,15 @@ body.big .sexbar button small{font-size:11px}
   });
 
   /* ---------- 设置页按钮 ---------- */
+  $('#agreeChk').onchange = function(){
+    state.agree = this.checked;
+    DB[SEX] = state;
+    persist();
+  };
   $('#btnBulk').onclick = function(){
     var lines = $('#bulk').value.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length; });
     if (!lines.length){ toast('先把名单粘进来'); return; }
+    if (!$('#agreeChk').checked){ toast('请先勾选：已阅读并同意《参赛免责声明》'); return; }
     lines = lines.map(function(s){ return Array.from(s).slice(0, 8).join(''); });
     if (lines.length > 32) lines = lines.slice(0,32);
     if (lines.length < 2){ toast('至少 2 个人才能编排'); return; }
@@ -3120,6 +3132,7 @@ body.big .sexbar button small{font-size:11px}
     }
     DB[SEX] = state;
     state.roster = lines;
+    state.agree = true;
     cur = null;
     persist(); renderNames(); renderAll();
     toast('已导入' + (SEX==='m'?'男单':'女单') + ' ' + lines.length + ' 人，自动分 ' + T.bind(state).groups.length + ' 组');
@@ -3872,6 +3885,7 @@ body.big .sexbar button small{font-size:11px}
     if (mm) mm.textContent = sexMeta('m');
     if (wm) wm.textContent = sexMeta('w');
     var bs = $('#bulkSex'); if (bs) bs.textContent = SEX==='m' ? '男单' : '女单';
+    var ac = $('#agreeChk'); if (ac) ac.checked = !!(state && state.agree);
     document.body.setAttribute('data-sex', SEX);
   }
   function bindSexBar(){
