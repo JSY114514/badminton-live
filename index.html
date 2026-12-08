@@ -3596,6 +3596,12 @@ body.big .sexbar button small{font-size:11px}
         })
         .then(function(j){
           if (gen !== pushGen) return Promise.reject(new Error('已取消同步'));
+          /* 防误清：本机名单为空、线上却有人时，绝不把空名单推上去覆盖线上
+             （接管记分/清空后令牌仍在内存，最容易发生这种静默覆盖） */
+          var localN = (DB.m.roster||[]).length + (DB.w.roster||[]).length;
+          var remoteN = 0;
+          if (j && j.content){ try { var dj = dec(j.content); remoteN = ((dj.m&&dj.m.roster)||[]).length + ((dj.w&&dj.w.roster)||[]).length; } catch(e){ remoteN = 0; } }
+          if (localN === 0 && remoteN > 0){ var ne = new Error('本机名单是空的，线上已有 ' + remoteN + ' 人；为避免清空线上名单，这次不上传。请先「从线上恢复并接管」'); ne.noretry = true; return Promise.reject(ne); }
           DB[SEX] = state; var payload = JSON.stringify({ v:2, m: DB.m, w: DB.w, ts: Date.now() });
           var body = { message: 'sync ' + new Date().toLocaleString('zh-CN'), content: toB64(payload), branch: 'main' };
           if (j && j.sha) body.sha = j.sha;
@@ -3615,12 +3621,12 @@ body.big .sexbar button small{font-size:11px}
           if (gen !== pushGen){ finish(false, '已取消同步'); return; }
           /* 409/422 是并发写入抢 sha，网络/5xx 也可以重来；401/403 是令牌问题，重试没有意义 */
           var auth = /40[13]/.test(e.message);
-          if (n < 2 && !auth){
+          if (n < 2 && !auth && !e.noretry){
             setTimeout(function(){ attemptPush(n + 1); }, 700 * (n + 1));
             return;
           }
           tokMsg('同步失败：' + e.message + '（检查令牌是否是本仓库的 Contents 读写）');
-          if (!auth && Date.now() - lastPushErrAt > 60000){
+          if (!auth && !e.noretry && Date.now() - lastPushErrAt > 60000){
             lastPushErrAt = Date.now();
             toast('这次没同步到线上，别人看到的还是上一次的数据；网络恢复后会自动补推');
           }
