@@ -537,7 +537,8 @@ body.big .sec-h h2{text-shadow:0 0 18px rgba(228,199,132,.45)}
 .ro-card{display:none}
 body.ro .ro-card{display:block}
 body.ro #fBulk,body.ro #fNames,body.ro #fBackup,body.ro #fAuto,body.ro #fSync,body.ro #fWhy,body.ro #fAudit,body.ro #fHist{display:none}
-body.ro #nav button[data-page="entry"]{display:none}
+body.ro #nav button[data-page="entry"],
+body.ro #nav button[data-page="setup"]{display:none}
 body.ro #p-setup .sec-h .hint{display:none}
 body.ro #p-setup .sec-h h2{font-size:15px}
 body.ro #roTake{background:transparent;border:0;box-shadow:none;padding:6px 2px 0}
@@ -2697,6 +2698,7 @@ body.big .sexbar button small{font-size:11px}
   function renderNames(){
     var grid = $('#nameGrid'); if (!grid) return;
     T.bind(state);
+    if (VIEWER){ renderRONames(); return; }
     grid.innerHTML = '';
     if (!state.roster.length){
       grid.append(el('div','hint2','还没有' + (SEX==='m'?'男单':'女单') + '名单：把名字一行一个粘到上面，点「导入名单」就自动分组。'));
@@ -3049,7 +3051,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 导航 ---------- */
   function go(page){
-    if (VIEWER && page === 'entry') page = 'rank';
+    if (VIEWER && (page === 'entry' || page === 'setup')) page = 'rank';
     ['rank','groups','bracket','queue','chat','entry','setup'].forEach(function(k){
       $('#p-'+k).classList.toggle('on', k===page);
     });
@@ -3543,8 +3545,10 @@ body.big .sexbar button small{font-size:11px}
       if (U.searchParams.get('ro') === '1'){ U.searchParams.delete('ro'); history.replaceState(null, '', U.toString()); }
     } catch(e){}
     document.body.classList.remove('ro');
-    var nb = document.querySelector('#nav button[data-page="entry"]');
-    if (nb) nb.style.display = '';
+    ['entry','setup'].forEach(function(pg){
+      var nb = document.querySelector('#nav button[data-page="' + pg + '"]');
+      if (nb) nb.style.display = '';
+    });
     var bn = $('#vbanner'); if (bn){ bn.classList.remove('on'); bn.style.display = 'none'; }
     $('#liveTxt').textContent = '记分台在线';
     if (typeof paintLiveState === 'function') paintLiveState();
@@ -3700,7 +3704,10 @@ body.big .sexbar button small{font-size:11px}
   };
   if (TOKEN) tokMsg('已开启自动同步：改一次成绩 1—2 秒后自动上传，所有链接 15 秒内跟着变。');
 
-  $('#btnImport').onclick = function(){ applyBackup($('#backup').value.trim()); };
+  $('#btnImport').onclick = function(){
+    if (VIEWER){ toast('只读端不能导入备份'); return; }
+    applyBackup($('#backup').value.trim());
+  };
   $('#btnTake').onclick = function(){
     var t = $('#roBackup').value.trim();
     /* 只读端（手机/别人的电脑）点这个是"抢控制权"：先过令牌门，
@@ -3722,10 +3729,12 @@ body.big .sexbar button small{font-size:11px}
     toast('已下载 data.json，传到 GitHub 仓库根目录即可');
   };
   $('#btnReset').onclick = function(){
+    if (VIEWER){ toast('只读端不能清空成绩'); return; }
     if (!confirm('清空当前性别（' + (SEX==='m'?'男单':'女单') + '）的全部比分？名单保留。')) return;
     state.res = {}; state.fin = {}; persist(); renderAll(); toast('成绩已清空');
   };
   $('#btnResetAll').onclick = function(){
+    if (VIEWER){ toast('只读端不能重置名单'); return; }
     if (!confirm('男女两个项目的名单和成绩都清空，回到初始状态？')) return;
     DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX]; cur = null;
     persist(); undoStack = []; prevSnap = snapshot(); try { localStorage.removeItem(HKEY); } catch(e){}
@@ -3857,10 +3866,12 @@ body.big .sexbar button small{font-size:11px}
     roKind = kind;
     paintBanner();
     $('#liveTxt').textContent = (kind === 'live' ? '线上同步' : '只读观赛');
-    var nb = document.querySelector('#nav button[data-page="entry"]');
-    if (nb){ nb.style.display = 'none'; nb.setAttribute('aria-selected','false'); }
+    ['entry','setup'].forEach(function(pg){
+      var nb = document.querySelector('#nav button[data-page="' + pg + '"]');
+      if (nb){ nb.style.display = 'none'; nb.setAttribute('aria-selected','false'); }
+    });
     var onPage = document.querySelector('.page.on');
-    if (onPage && onPage.id === 'p-entry') go('rank');
+    if (onPage && (onPage.id === 'p-entry' || onPage.id === 'p-setup')) go('rank');
     var sh = document.querySelector('#p-setup .sec-h h2');
     if (sh) sh.textContent = '参赛名单';
   }
@@ -3999,6 +4010,8 @@ body.big .sexbar button small{font-size:11px}
       if (!okPage) go('rank');
       renderAll();
     }
+    /* 没持令牌的设备一律按只读端处理：本地缓存名单不会让它变成可录入的记分台 */
+    if (!TOKEN && !ro0) setRO('live');
     /* 接口页一律先对一次线上：本机缓存可能停在别的设备改动之前，
        时间戳守卫会保证本机更新的成绩不会被旧数据顶回去 */
     if (/^http/.test(location.protocol)) pullLive();
@@ -4049,9 +4062,7 @@ body.big .sexbar button small{font-size:11px}
         if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
         return;
       }
-      var hasRoster = !!((d.m && (d.m.roster||[]).length) || (d.w && (d.w.roster||[]).length));
-      var localRoster = !!((DB.m && (DB.m.roster||[]).length) || (DB.w && (DB.w.roster||[]).length));
-      if (!VIEWER && hasRoster && !TOKEN && !localRoster){
+      if (!VIEWER && !TOKEN){
         setRO('live');
       }
       /* 线上名单和本机不一样：多半是另一台接了令牌的设备又在录名单。
