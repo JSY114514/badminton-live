@@ -4019,6 +4019,7 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 线上数据：从同目录 data.json 读取，15 秒自动刷新 ---------- */
   var liveTimer = null, pulling = false, pushBackTried = false, staleWarned = 0, rosterWarned = 0;
+  var POLL_MS = 6000;  /* 线上数据轮询间隔（准实时：无变化不重渲染） */
   /* 两份名单有几个人不一样（按签位逐个比） */
   function nameDiff(a, b){
     var x = String(a || '').split('\u0001'), y = String(b || '').split('\u0001'), n = 0;
@@ -4037,7 +4038,7 @@ body.big .sexbar button small{font-size:11px}
     var ctl = new AbortController(), tid = setTimeout(function(){ ctl.abort(); }, 10000);
     fetch(url, { cache: 'no-store', signal: ctl.signal }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
       if (!d || !d.m || !d.w){
-        if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
+        if (!liveTimer) liveTimer = setInterval(pullLive, POLL_MS);
         return;
       }
       /* 请求发出时还是只读端，回来时用户已经导入备份接管控制权：这批旧数据不能覆盖本地 */
@@ -4048,7 +4049,7 @@ body.big .sexbar button small{font-size:11px}
       if (!VIEWER && localTs && (!ts || ts < localTs)){
         /* 本机比线上新：多半是上次关页时还没推上去，这里补推一次 */
         if (TOKEN && !pushBackTried){ pushBackTried = true; schedulePush(); }
-        if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
+        if (!liveTimer) liveTimer = setInterval(pullLive, POLL_MS);
         return;
       }
       /* 这台是控制端、本地有名单成绩、却没接云端：线上的数据不能把它悄悄顶掉，
@@ -4059,7 +4060,7 @@ body.big .sexbar button small{font-size:11px}
           staleWarned = Date.now();
           toast('线上有更新的成绩，但这台设备没接云端，本地数据没被覆盖。要同步请填一次令牌。');
         }
-        if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
+        if (!liveTimer) liveTimer = setInterval(pullLive, POLL_MS);
         return;
       }
       if (!VIEWER && !TOKEN){
@@ -4071,7 +4072,13 @@ body.big .sexbar button small{font-size:11px}
       if ((DB.m.roster || []).length && d.m && (d.m.roster || []).length) diffN += nameDiff((DB.m.roster || []).join('\u0001'), (d.m.roster || []).join('\u0001'));
       if ((DB.w.roster || []).length && d.w && (d.w.roster || []).length) diffN += nameDiff((DB.w.roster || []).join('\u0001'), (d.w.roster || []).join('\u0001'));
       var hadRes = Object.keys(DB.m.res || {}).length + Object.keys(DB.w.res || {}).length;
-      DB.m = norm(d.m); DB.w = norm(d.w);
+      var dbm = norm(d.m), dw = norm(d.w);
+      /* 线上数据与本机一致：不重复覆盖、不重渲染，只安排下一次轮询 */
+      if (JSON.stringify({ m: dbm, w: dw }) === prevSnap){
+        if (!liveTimer) liveTimer = setInterval(pullLive, POLL_MS);
+        return;
+      }
+      DB.m = dbm; DB.w = dw;
       DB.m.ts = DB.m.ts || ts; DB.w.ts = DB.w.ts || ts;
       /* 链接没指定性别时，自动落到有名单的那一侧，别停在空页 */
       if (!/[?&]sex=([mw])/.test(location.search)){
@@ -4095,8 +4102,8 @@ body.big .sexbar button small{font-size:11px}
         rosterWarned = Date.now();
         toast('线上名单被另一处改过（' + diffN + ' 个位置），已按线上覆盖；请核对已录成绩是不是还对应本人。');
       }
-      if (!liveTimer) liveTimer = setInterval(pullLive, 15000);
-    }).catch(function(){ if (!liveTimer) liveTimer = setInterval(pullLive, 15000); }).then(function(){ clearTimeout(tid); pulling = false; });
+      if (!liveTimer) liveTimer = setInterval(pullLive, POLL_MS);
+    }).catch(function(){ if (!liveTimer) liveTimer = setInterval(pullLive, POLL_MS); }).then(function(){ clearTimeout(tid); pulling = false; });
   }
   /* 切回页面立刻补一次，别干等 15 秒（投屏切去微信再切回来最常见） */
   document.addEventListener('visibilitychange', function(){
