@@ -1538,9 +1538,14 @@ body.big .sexbar button small{font-size:11px}
     return rows;
   }
 
+  /* 赛制规则常量：小组 15 分制（20 封顶），淘汰赛 21 分制（30 封顶）；弃权按对方满制分判胜 */
+  var RULE = { groupBase: 15, groupCap: 20, koBase: 21, koCap: 30 };
+  function forfeitBase(stage){ return stage === 'group' ? RULE.groupBase : RULE.koBase; }
+
   /* 比分合法性：小组 15 分制（20 封顶），淘汰赛 21 分制（30 封顶） */
   function validGame(x, y, mode){
-    var base = (mode === 'group') ? 15 : 21, cap = (mode === 'group') ? 20 : 30;
+    var base = (mode === 'group') ? RULE.groupBase : RULE.koBase,
+        cap = (mode === 'group') ? RULE.groupCap : RULE.koCap;
     if (typeof x !== 'number' || typeof y !== 'number') return false;
     if (isNaN(x) || isNaN(y) || x < 0 || y < 0 || x === y) return false;
     var hi = Math.max(x, y), lo = Math.min(x, y);
@@ -1623,7 +1628,7 @@ body.big .sexbar button small{font-size:11px}
   root.T = {
     bind:bind, plan:plan,
     blank:blank, nameOf:safe(nameOf), seatIndex:function(id){ return seatIndex(PLAN || buildPlan({roster:[]}), id); }, seatOf:seatOf, groupOf:groupOf, groupInfo:safe(groupInfo),
-    winnerOf:winnerOf, isDone:safe(isDone), validGame:validGame, groupRows:safe(groupRows), orderGroup:safe(orderGroup),
+    winnerOf:winnerOf, isDone:safe(isDone), validGame:validGame, forfeitBase:forfeitBase, groupRows:safe(groupRows), orderGroup:safe(orderGroup),
     isGroupDone:safe(isGroupDone), allGroupsDone:safe(allGroupsDone), qualifiersOf:safe(qualifiersOf),
     koSides:safe(koSides), stageMap:safe(stageMap), rankRows:safe(rankRows), doneCount:safe(doneCount), totalCount:safe(totalCount),
     stageName:safe(stageName), nextPending:safe(nextPending), stageLabelOf:stageLabelOf, defOf:defOf,
@@ -1716,7 +1721,7 @@ body.big .sexbar button small{font-size:11px}
   }
   function maxTs(){ return Math.max(DB.m.ts || 0, DB.w.ts || 0); }
 
-  function persist(silent){
+  function persist(silent, label){
     var before = prevSnap;
     state.ts = Date.now();
     DB[SEX] = state;
@@ -1725,7 +1730,7 @@ body.big .sexbar button small{font-size:11px}
     if (!undoLock && before && before !== now){
       undoStack.push(before);
       if (undoStack.length > 20) undoStack.shift();
-      if (typeof saveHist === 'function') saveHist(before);
+      if (typeof saveHist === 'function') saveHist(before, label);
     }
     prevSnap = now;
     if (bc && !silent) bc.postMessage({ type:'state', payload: JSON.parse(now), sex:SEX });
@@ -2524,7 +2529,7 @@ body.big .sexbar button small{font-size:11px}
         u0.onclick = function(){
           if (!confirm('撤销本场成绩？如果下游已经录了成绩，也会一起作废。')) return;
           delete state.res[def.id]; if (state.fin) delete state.fin[def.id];
-          purgeDownstream(def); persist(); renderList(); renderPanel(); renderStats(); renderRank();
+          purgeDownstream(def); persist(false,'撤销成绩'); renderList(); renderPanel(); renderStats(); renderRank();
         };
         var ar = el('div','acts'); ar.append(u0); p.append(ar);
       }
@@ -2596,7 +2601,7 @@ body.big .sexbar button small{font-size:11px}
         if (state.fin) delete state.fin[def.id];
         // 小组赛成绩一改，出线名额可能变，淘汰赛已录成绩全部作废，避免留下错误对阵
         var killed = purgeDownstream(def);
-        persist(); cur = def;
+        persist(false,'撤销成绩'); cur = def;
         if (state.fin){ for (var fid in state.fin){ if (!state.res[fid]) delete state.fin[fid]; } }
         renderList(); renderPanel();
         toast('已撤销' + (killed?('，连带 '+killed+' 场下游成绩'):''));
@@ -2654,7 +2659,7 @@ body.big .sexbar button small{font-size:11px}
       // 本场结果变化 → 下游失效成绩连带清掉
       purgeDownstream(def);
 
-      persist();
+      persist(false,'录入成绩');
       toast('已保存：' + nm(ss[0]) + ' ' + scoreText(state.res[def.id], def) + ' ' + nm(ss[1]));
       err.textContent = '';
       var next = T.nextPending(state);
@@ -2667,24 +2672,24 @@ body.big .sexbar button small{font-size:11px}
     var ffA = el('button','btn d','判 ' + (ss[0]?nm(ss[0]):'左方') + ' 弃权'); ffA.type='button';
     ffA.onclick = function(){
       if (!ss[0]) return;
-      if (!confirm('判 ' + nm(ss[0]) + ' 弃权？本场直接按 0:' + (def.stage==='group'?15:21) + ' 记对方胜。')) return;
-      var cap = def.stage==='group' ? 15 : 21;
+      if (!confirm('判 ' + nm(ss[0]) + ' 弃权？本场直接按 0:' + T.forfeitBase(def.stage) + ' 记对方胜。')) return;
+      var cap = T.forfeitBase(def.stage);
       state.res[def.id] = { g:[[0,cap]], fo:'a', done:true };
       state.fin = state.fin || {}; state.fin[def.id] = Date.now();
       purgeDownstream(def);
-      persist(); toast('已判左方弃权，0:'+cap);
+      persist(false,'判弃权'); toast('已判左方弃权，0:'+cap);
       var next = T.nextPending(state); cur = next ? next.def : null;
       renderList(); renderPanel();
     };
     var ffB = el('button','btn d','判 ' + (ss[1]?nm(ss[1]):'右方') + ' 弃权'); ffB.type='button';
     ffB.onclick = function(){
       if (!ss[1]) return;
-      if (!confirm('判 ' + nm(ss[1]) + ' 弃权？本场直接按 ' + (def.stage==='group'?15:21) + ':0 记对方胜。')) return;
-      var cap = def.stage==='group' ? 15 : 21;
+      if (!confirm('判 ' + nm(ss[1]) + ' 弃权？本场直接按 ' + T.forfeitBase(def.stage) + ':0 记对方胜。')) return;
+      var cap = T.forfeitBase(def.stage);
       state.res[def.id] = { g:[[cap,0]], fo:'b', done:true };
       state.fin = state.fin || {}; state.fin[def.id] = Date.now();
       purgeDownstream(def);
-      persist(); toast('已判右方弃权，'+cap+':0');
+      persist(false,'判弃权'); toast('已判右方弃权，'+cap+':0');
       var next = T.nextPending(state); cur = next ? next.def : null;
       renderList(); renderPanel();
     };
@@ -2920,7 +2925,7 @@ body.big .sexbar button small{font-size:11px}
   function readHist(){
     try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch(e){ return []; }
   }
-  function saveHist(preJson){
+  function saveHist(preJson, label){
     if (!preJson) return;
     try {
       var arr = readHist();
@@ -2928,7 +2933,8 @@ body.big .sexbar button small{font-size:11px}
       var doneN = 0;
       try { doneN = T.doneCount(pre[SEX] || pre.m || {res:{}}); } catch(e){}
       T.bind(state);
-      arr.unshift({ ts: Date.now(), done: doneN, data: pre });
+      var nextV = arr.reduce(function(mx, it){ return Math.max(mx, it.v || 0); }, 0) + 1;
+      arr.unshift({ v: nextV, ts: Date.now(), done: doneN, label: label || '改动', data: pre });
       if (arr.length > 24) arr = arr.slice(0, 24);
       localStorage.setItem(HKEY, JSON.stringify(arr));
     } catch(e){}
@@ -2944,14 +2950,14 @@ body.big .sexbar button small{font-size:11px}
     }
     arr.forEach(function(it){
       var row = el('div','histrow');
-      row.append(el('span','lt', hhmm(it.ts)));
-      row.append(el('span','lsum', (it.done || 0) + ' 场已完成'));
+      row.append(el('span','lt', 'v' + (it.v || '?') + ' · ' + hhmm(it.ts)));
+      row.append(el('span','lsum', (it.done || 0) + ' 场 · ' + (it.label || '改动')));
       var b = el('button','btn s','退回'); b.type='button';
       b.onclick = function(){
         if (!confirm('退回到 ' + hhmm(it.ts) + ' 的版本？当前名单与成绩会被覆盖。')) return;
         var snap = JSON.parse(JSON.stringify(it.data));
         if (snap && snap.m && snap.w){ DB.m = norm(snap.m); DB.w = norm(snap.w); state = DB[SEX]; cur = null; }
-        persist(); renderNames(); renderHist();
+        persist(false,'退回历史版本'); renderNames(); renderHist();
         toast('已退回到 ' + hhmm(it.ts) + ' 的状态');
       };
       row.append(b); box.append(row);
@@ -3118,7 +3124,7 @@ body.big .sexbar button small{font-size:11px}
   $('#agreeChk').onchange = function(){
     state.agree = this.checked;
     DB[SEX] = state;
-    persist();
+    persist(false,'勾选同意书');
   };
   $('#btnBulk').onclick = function(){
     var lines = $('#bulk').value.split(/\r?\n/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length; });
@@ -3136,7 +3142,7 @@ body.big .sexbar button small{font-size:11px}
     state.roster = lines;
     state.agree = true;
     cur = null;
-    persist(); renderNames(); renderAll();
+    persist(false,'导入名单'); renderNames(); renderAll();
     toast('已导入' + (SEX==='m'?'男单':'女单') + ' ' + lines.length + ' 人，自动分 ' + T.bind(state).groups.length + ' 组');
   };
   $('#btnShuffle').onclick = function(){
@@ -3148,7 +3154,7 @@ body.big .sexbar button small{font-size:11px}
     state.roster = all;
     state.res = {};
     state.fin = {};
-    persist(); renderNames(); renderAll(); toast('已随机抽签，种子顺序已打乱');
+    persist(false,'随机抽签'); renderNames(); renderAll(); toast('已随机抽签，种子顺序已打乱');
   };
   $('#btnShare').onclick = function(){
     DB[SEX] = state;
@@ -3200,7 +3206,7 @@ body.big .sexbar button small{font-size:11px}
       if (s && s.hist && s.hist.length){
         try { localStorage.setItem(HKEY, JSON.stringify(s.hist.slice(0, 24))); } catch(e){}
       }
-      persist();
+      persist(false,'备份恢复');
       renderNames(); renderAll();
       if (typeof renderHist === 'function') renderHist();
       toast('已导入备份，这台设备现在是控制端');
@@ -3441,13 +3447,13 @@ body.big .sexbar button small{font-size:11px}
         var roster = ((d.m.roster || []).length + (d.w.roster || []).length);
         if (!roster) throw new Error('线上那份是空的，没有可恢复的内容');
         DB[SEX] = state;
-        saveHist(JSON.stringify({ v:2, m:DB.m, w:DB.w }));
+        saveHist(JSON.stringify({ v:2, m:DB.m, w:DB.w }), '接管前留底');
         DB.m = norm(d.m); DB.w = norm(d.w);
         DB.m.ts = DB.m.ts || +(d.ts || 0); DB.w.ts = DB.w.ts || +(d.ts || 0);
         state = DB[SEX]; cur = null;
         exitRO();
         prevSnap = snapshot(); undoStack = [];
-        persist(); renderNames(); renderAll();
+        persist(false,'同步线上数据'); renderNames(); renderAll();
         if (typeof renderHist === 'function') renderHist();
         toast('已从线上接管，现在可以接着记分');
         if (!TOKEN) setTimeout(function(){ toast('这台设备还没接云端，别人看不到你的改动——去「自动同步到线上」填一次令牌'); }, 2200);
@@ -3731,13 +3737,13 @@ body.big .sexbar button small{font-size:11px}
   $('#btnReset').onclick = function(){
     if (VIEWER){ toast('只读端不能清空成绩'); return; }
     if (!confirm('清空当前性别（' + (SEX==='m'?'男单':'女单') + '）的全部比分？名单保留。')) return;
-    state.res = {}; state.fin = {}; persist(); renderAll(); toast('成绩已清空');
+    state.res = {}; state.fin = {}; persist(false,'清空成绩'); renderAll(); toast('成绩已清空');
   };
   $('#btnResetAll').onclick = function(){
     if (VIEWER){ toast('只读端不能重置名单'); return; }
     if (!confirm('男女两个项目的名单和成绩都清空，回到初始状态？')) return;
     DB.m = T.blank(); DB.w = T.blank(); state = DB[SEX]; cur = null;
-    persist(); undoStack = []; prevSnap = snapshot(); try { localStorage.removeItem(HKEY); } catch(e){}
+    persist(false,'重置全部'); undoStack = []; prevSnap = snapshot(); try { localStorage.removeItem(HKEY); } catch(e){}
     renderNames(); renderAll(); toast('男女名单与成绩都已重置');
   };
   $('#btnYield').onclick = function(){
