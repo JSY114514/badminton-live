@@ -947,6 +947,7 @@ body.big .sexbar button small{font-size:11px}
   <div class="sec-h">
     <h2>待打场次</h2>
     <span class="hint" id="queueHint">按顺序往下打，打完一场自动划掉</span>
+    <button class="spk" id="spkStop" type="button" style="margin-left:auto">停止播报</button>
   </div>
   <div class="tw">
     <table id="queueTable">
@@ -955,7 +956,7 @@ body.big .sexbar button small{font-size:11px}
         <th style="width:110px">阶段</th>
         <th>对阵</th>
         <th style="width:96px">局制</th>
-        <th style="width:96px">播报</th>
+        <th style="width:132px">播报</th>
       </tr></thead>
       <tbody id="queueBox"></tbody>
     </table>
@@ -1961,6 +1962,31 @@ body.big .sexbar button small{font-size:11px}
     if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
     speakNow(enLab(lab) + ', ' + sa + ' versus ' + sb + ', please come to court.', 'en-US', enVoice);
   }
+  function mkUtt(text, lang, voice){
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 1.0; u.pitch = 1.0; u.volume = 1;
+    if (voice) u.voice = voice;
+    return u;
+  }
+  /* 中英交替连播 3 轮：中、英、中、英、中、英 */
+  function speakMatchRepeat(lab, a, b){
+    if (!('speechSynthesis' in window)){ toast('当前浏览器不支持语音播报'); return; }
+    var sa = nm(a), sb = nm(b);
+    if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
+    var zhText = (lab || '本轮') + '，' + sa + ' 对 ' + sb + '，请上场。';
+    var enText = enLab(lab) + ', ' + sa + ' versus ' + sb + ', please come to court.';
+    window.speechSynthesis.cancel();
+    for (var i = 0; i < 3; i++){
+      window.speechSynthesis.speak(mkUtt(zhText, 'zh-CN', zhVoice));
+      window.speechSynthesis.speak(mkUtt(enText, 'en-US', enVoice));
+    }
+  }
+  function stopSpeak(){
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    toast('已停止播报');
+  }
+  var spkStopBtn = $('#spkStop');
+  if (spkStopBtn) spkStopBtn.onclick = stopSpeak;
 
   function hhmm(ts){
     if (!ts) return '—';
@@ -2598,7 +2624,12 @@ body.big .sexbar button small{font-size:11px}
       btnEn.title = 'English announcement';
       btnEn.style.marginLeft = '6px';
       btnEn.onclick = function(){ speakMatchEN(r.lab, r.a, r.b); };
-      tdSpk.append(btn, btnEn);
+      var btnRep = el('button','spk','3×');
+      btnRep.type = 'button';
+      btnRep.title = '中英交替连播 3 轮';
+      btnRep.style.marginLeft = '6px';
+      btnRep.onclick = function(){ speakMatchRepeat(r.lab, r.a, r.b); };
+      tdSpk.append(btn, btnEn, btnRep);
       tr.append(tdSpk);
       body.append(tr);
     });
