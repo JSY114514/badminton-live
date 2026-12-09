@@ -2044,14 +2044,10 @@ body.big .sexbar button small{font-size:11px}
     });
     return out;
   }
-  function voiceLabel(v){
-    var n = v.name || '';
-    var m = /Microsoft\s+(.+?)\s*-/i.exec(n);
-    var base = m ? m[1].trim() : n.replace(/Desktop/gi, '').trim();
-    if (/Kangkang/i.test(base)) return '男声 · 康康';
-    if (/Huihui/i.test(base)) return '女声 · 慧慧';
-    if (/Yaoyao/i.test(base)) return '女声 · 瑶瑶';
-    return base;
+  function voiceGender(v){
+    var n = (v.name || '').toLowerCase();
+    if (/kang|male|男|yunjian|yunyang|yunxia|yunye|yunfeng/.test(n)) return 'm';
+    return 'f';
   }
   function localVoice(lang){
     var key = 'shuttle32-local-voice-' + (lang === 'en' ? 'en' : 'zh');
@@ -2157,9 +2153,13 @@ body.big .sexbar button small{font-size:11px}
       };
     } else {
       zhG.label = '本机 · 中文';
+      var mN = 0, fN = 0;
       tidyLocalVoices(localVoiceList()).forEach(function(v){
+        var g = voiceGender(v), lab;
+        if (g === 'm'){ mN++; lab = mN > 1 ? ('男声 ' + mN) : '男声（推荐）'; }
+        else { fN++; lab = fN > 1 ? ('女声 ' + fN) : '女声'; }
         var o = document.createElement('option');
-        o.value = v.name; o.textContent = voiceLabel(v);
+        o.value = v.name; o.textContent = lab;
         o.dataset.lang = 'zh';
         zhG.append(o);
       });
