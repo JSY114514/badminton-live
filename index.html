@@ -724,6 +724,8 @@ button:active,.btn:active{filter:brightness(.97)}
 .spk:hover{background:rgba(255,255,255,.22)}
 .spk:active{transform:scale(.96)}
 .spk.on{background:#2E7D6B;color:#fff}
+/* 只读/观赛端：不显示播报按钮与停止按钮 */
+body.ro #p-queue th.spk-col,body.ro #p-queue td.spk-cell,body.ro #spkStop{display:none}
 /* 导航吸顶跟随顶栏实际高度 */
 .nav{top:var(--navTop,76px)}
 
@@ -960,7 +962,7 @@ body.big .sexbar button small{font-size:11px}
         <th style="width:110px">阶段</th>
         <th>对阵</th>
         <th style="width:96px">局制</th>
-        <th style="width:132px">播报</th>
+        <th class="spk-col" style="width:132px">播报</th>
       </tr></thead>
       <tbody id="queueBox"></tbody>
     </table>
