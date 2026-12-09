@@ -1962,10 +1962,6 @@ body.big .sexbar button small{font-size:11px}
     if (isNaN(r)) r = 0;
     return Math.round((1 + r / 100) * 10) / 10;
   }
-  function volcUuid(){
-    if (crypto.randomUUID) return crypto.randomUUID();
-    return Date.now().toString(16) + Math.random().toString(16).slice(2, 10);
-  }
   function volcSynthesize(text, speaker, speed){
     var proxy = volcProxy();
     if (!proxy) return Promise.reject(new Error('proxy not configured'));
@@ -1980,11 +1976,10 @@ body.big .sexbar button small{font-size:11px}
       if (!r.ok) throw new Error('proxy ' + r.status);
       return r.json();
     }).then(function(j){
-      clearTimeout(timer);
       if (!j || j.code !== 3000 || !j.audio) throw new Error('tts ' + (j && j.message || 'empty'));
       var bin = Uint8Array.from(atob(j.audio), function(c){ return c.charCodeAt(0); });
       return new Blob([bin], { type: 'audio/mpeg' });
-    });
+    }).finally(function(){ clearTimeout(timer); });
   }
 
   var zhVoice = null, enVoice = null;
@@ -2050,7 +2045,7 @@ body.big .sexbar button small{font-size:11px}
   }
   function voiceGender(v){
     var n = (v.name || '').toLowerCase();
-    if (/kang|male|男|yunjian|yunyang|yunxia|yunye|yunfeng/.test(n)) return 'm';
+    if (/kang|男|yunjian|yunyang|yunxia|yunye|yunfeng/.test(n)) return 'm';
     return 'f';
   }
   function localVoice(lang){
