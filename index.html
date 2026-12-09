@@ -1923,6 +1923,8 @@ body.big .sexbar button small{font-size:11px}
 
   /* ---------- 工具 ---------- */
   function $(sel, root){ return (root||document).querySelector(sel); }
+  function lsL(k, d){ try{ var v = localStorage.getItem(k); return v === null ? d : v; }catch(e){ return d; } }
+  function ssL(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
   function el(tag, cls, text){
     var d = document.createElement(tag);
     if (cls) d.className = cls;
@@ -1946,15 +1948,15 @@ body.big .sexbar button small{font-size:11px}
     { v:'zh_female_tianmei',  lab:'甜美女声 · 女',    lang:'zh' },
     { v:'en_male_cupid',      lab:'Cupid 美英男声',  lang:'en' }
   ];
-  function volcProxy(){ return ls('shuttle32-volc-proxy', '').replace(/\/+$/, ''); }
+  function volcProxy(){ return lsL('shuttle32-volc-proxy', '').replace(/\/+$/, ''); }
   function volcVoice(lang){
-    var saved = ls('shuttle32-volc-voice-' + (lang === 'en' ? 'en' : 'zh'), '');
+    var saved = lsL('shuttle32-volc-voice-' + (lang === 'en' ? 'en' : 'zh'), '');
     var hit = VOLC_VOICES.find(function(x){ return x.v === saved; });
     if (hit) return hit.v;
     return lang === 'en' ? 'en_male_cupid' : 'zh_male_commentate';
   }
   function volcSpeed(){
-    var r = parseInt(ls('shuttle32-edge-rate', '0'), 10);
+    var r = parseInt(lsL('shuttle32-edge-rate', '0'), 10);
     if (isNaN(r)) r = 0;
     return Math.round((1 + r / 100) * 10) / 10;
   }
@@ -2030,7 +2032,7 @@ body.big .sexbar button small{font-size:11px}
   }
   function localVoice(lang){
     var key = 'shuttle32-local-voice-' + (lang === 'en' ? 'en' : 'zh');
-    var saved = ls(key, '');
+    var saved = lsL(key, '');
     var hit = localVoiceList().find(function(v){ return v.name === saved; });
     if (hit) return hit;
     return lang === 'en' ? enVoice : zhVoice;
@@ -2128,7 +2130,7 @@ body.big .sexbar button small{font-size:11px}
       edgeVoiceSel.value = volcVoice('zh');
       edgeVoiceSel.onchange = function(){
         var o = edgeVoiceSel.selectedOptions[0];
-        if (o) ss('shuttle32-volc-voice-' + o.dataset.lang, o.value);
+        if (o) ssL('shuttle32-volc-voice-' + o.dataset.lang, o.value);
       };
     } else {
       zhG.label = '本机 · 中文'; enG.label = '本机 · English';
@@ -2144,12 +2146,12 @@ body.big .sexbar button small{font-size:11px}
       if (cur) edgeVoiceSel.value = cur.name;
       edgeVoiceSel.onchange = function(){
         var o = edgeVoiceSel.selectedOptions[0];
-        if (o) ss('shuttle32-local-voice-' + o.dataset.lang, o.value);
+        if (o) ssL('shuttle32-local-voice-' + o.dataset.lang, o.value);
       };
     }
     if (edgeRateSel){
       edgeRateSel.value = String(volcSpeed() * 100 - 100);
-      edgeRateSel.onchange = function(){ ss('shuttle32-edge-rate', edgeRateSel.value); };
+      edgeRateSel.onchange = function(){ ssL('shuttle32-edge-rate', edgeRateSel.value); };
     }
   }
   initEdgeSelects();
@@ -2165,11 +2167,11 @@ body.big .sexbar button small{font-size:11px}
     var save = $('#btnVolcProxy');
     if (save) save.onclick = function(){
       var v = (inp.value || '').trim().replace(/\/+$/, '');
-      ss('shuttle32-volc-proxy', v);
+      ssL('shuttle32-volc-proxy', v);
       refresh(); toast('代理地址已保存');
     };
     var clr = $('#btnVolcProxyClear');
-    if (clr) clr.onclick = function(){ ss('shuttle32-volc-proxy', ''); inp.value = ''; refresh(); toast('已清除语音代理'); };
+    if (clr) clr.onclick = function(){ ssL('shuttle32-volc-proxy', ''); inp.value = ''; refresh(); toast('已清除语音代理'); };
   })();
 
   function hhmm(ts){
