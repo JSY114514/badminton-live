@@ -4084,6 +4084,8 @@ body.big .sexbar button small{font-size:11px}
   /* ---------- CSV 导出（成绩册 / 名次册，Excel/WPS 直接打开） ---------- */
   function csvCell(v){
     var s = String(v == null ? '' : v);
+    /* 防 CSV 公式注入：以 = + - @ 或制表/回车开头的内容，Excel/WPS 会当公式执行，前面补单引号强制按文本处理 */
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
