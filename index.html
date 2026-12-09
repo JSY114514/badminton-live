@@ -1953,18 +1953,28 @@ body.big .sexbar button small{font-size:11px}
     if (voice) u.voice = voice;
     return u;
   }
-  var activeSpkBtn = null;
+  var activeSpkBtn = null, spkGen = 0;
   function clearSpkActive(){
     if (activeSpkBtn){ activeSpkBtn.classList.remove('on'); activeSpkBtn = null; }
   }
   function queueSpeak(utts, btn){
     window.speechSynthesis.cancel();
-    clearSpkActive();
-    if (btn){ activeSpkBtn = btn; btn.classList.add('on'); }
+    var gen = ++spkGen;
+    if (activeSpkBtn) activeSpkBtn.classList.remove('on');
+    activeSpkBtn = btn || null;
+    if (btn) btn.classList.add('on');
     var left = utts.length;
     utts.forEach(function(u){
-      u.onend = function(){ left--; if (left <= 0) clearSpkActive(); };
-      u.onerror = function(){ left--; if (left <= 0) clearSpkActive(); };
+      var done = function(){
+        if (gen !== spkGen) return; /* 已被更新的播报取代，旧回调不再清高亮 */
+        left--;
+        if (left <= 0){
+          if (btn) btn.classList.remove('on');
+          if (activeSpkBtn === btn) activeSpkBtn = null;
+        }
+      };
+      u.onend = done;
+      u.onerror = done;
       window.speechSynthesis.speak(u);
     });
   }
@@ -1995,6 +2005,7 @@ body.big .sexbar button small{font-size:11px}
     queueSpeak(utts, btn);
   }
   function stopSpeak(){
+    spkGen++;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     clearSpkActive();
     toast('已停止播报');
