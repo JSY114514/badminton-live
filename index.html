@@ -2030,6 +2030,25 @@ body.big .sexbar button small{font-size:11px}
   function localVoiceList(){
     return ('speechSynthesis' in window) ? (window.speechSynthesis.getVoices() || []) : [];
   }
+  function tidyLocalVoices(list){
+    var seen = {}, out = [];
+    (list || []).forEach(function(v){
+      var base = (v.name || '').replace(/Microsoft/gi, '').replace(/Desktop/gi, '').replace(/\s+/g, '').toLowerCase();
+      if (!base || seen[base]) return;
+      seen[base] = true;
+      out.push(v);
+    });
+    return out;
+  }
+  function voiceLabel(v){
+    var n = v.name || '';
+    var m = /Microsoft\s+(.+?)\s*-/i.exec(n);
+    var base = m ? m[1].trim() : n.replace(/Desktop/gi, '').trim();
+    if (/Kangkang/i.test(base)) return '男声 · 康康';
+    if (/Huihui/i.test(base)) return '女声 · 慧慧';
+    if (/Yaoyao/i.test(base)) return '女声 · 瑶瑶';
+    return base;
+  }
   function localVoice(lang){
     var key = 'shuttle32-local-voice-' + (lang === 'en' ? 'en' : 'zh');
     var saved = lsL(key, '');
@@ -2134,9 +2153,9 @@ body.big .sexbar button small{font-size:11px}
       };
     } else {
       zhG.label = '本机 · 中文'; enG.label = '本机 · English';
-      localVoiceList().forEach(function(v){
+      tidyLocalVoices(localVoiceList()).forEach(function(v){
         var o = document.createElement('option');
-        o.value = v.name; o.textContent = v.name;
+        o.value = v.name; o.textContent = voiceLabel(v);
         var isEn = /^en/i.test(v.lang || '');
         o.dataset.lang = isEn ? 'en' : 'zh';
         (isEn ? enG : zhG).append(o);
