@@ -1196,14 +1196,8 @@ body.big .sexbar button small{font-size:11px}
   </div>
 
   <div class="form deskonly" id="fVolc">
-    <h3>播报语音代理（可选）</h3>
-    <div class="sub">填火山语音合成的代理地址（Cloudflare Worker）。不填或代理不通时，播报自动退回本机语音，不影响使用。</div>
-    <input id="volcProxyIn" type="text" placeholder="https://xxxx.workers.dev" style="width:100%;box-sizing:border-box;padding:10px 12px;margin-top:10px;border-radius:10px;border:1px solid #CBD5D0;font-size:13px;background:#fff">
-    <div class="row">
-      <button class="btn p" type="button" id="btnVolcProxy">保存代理地址</button>
-      <button class="btn g" type="button" id="btnVolcProxyClear">清除</button>
-    </div>
-    <div class="note" id="volcMsg">未配置：当前用本机系统语音播报。</div>
+    <h3>播报语音</h3>
+    <div class="note">播报使用电脑本机嗓音，可在「待打场次」页顶部下拉切换中文男声 / 女声，旁边还能调语速；无需账号或网络服务。</div>
   </div>
 
   <div class="form" id="fWhy">
@@ -2001,7 +1995,6 @@ body.big .sexbar button small{font-size:11px}
   }
   if ('speechSynthesis' in window){
     pickVoices();
-    window.speechSynthesis.onvoiceschanged = pickVoices;
   }
   function enLab(lab){
     if (!lab) return 'Match';
@@ -2032,10 +2025,20 @@ body.big .sexbar button small{font-size:11px}
     spkAudio = null;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }
+  function localVoiceList(){
+    return ('speechSynthesis' in window) ? (window.speechSynthesis.getVoices() || []) : [];
+  }
+  function localVoice(lang){
+    var key = 'shuttle32-local-voice-' + (lang === 'en' ? 'en' : 'zh');
+    var saved = ls(key, '');
+    var hit = localVoiceList().find(function(v){ return v.name === saved; });
+    if (hit) return hit;
+    return lang === 'en' ? enVoice : zhVoice;
+  }
   function fallbackSpeak(text, lang){
     return new Promise(function(res){
       if (!('speechSynthesis' in window)){ res(); return; }
-      var u = mkUtt(text, lang, lang === 'en-US' ? enVoice : zhVoice);
+      var u = mkUtt(text, lang, lang === 'en-US' ? localVoice('en') : localVoice('zh'));
       var done = function(){ res(); };
       u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
@@ -2110,26 +2113,49 @@ body.big .sexbar button small{font-size:11px}
   var edgeVoiceSel = $('#edgeVoiceSel'), edgeRateSel = $('#edgeRateSel');
   function initEdgeSelects(){
     if (!edgeVoiceSel) return;
-    var zhG = document.createElement('optgroup'); zhG.label = '中文音色';
-    var enG = document.createElement('optgroup'); enG.label = 'English voices';
-    VOLC_VOICES.forEach(function(x){
-      var o = document.createElement('option');
-      o.value = x.v; o.textContent = x.lab; o.dataset.lang = x.lang;
-      (x.lang === 'en' ? enG : zhG).append(o);
-    });
-    edgeVoiceSel.append(zhG, enG);
-    function syncVoiceSel(){ edgeVoiceSel.value = volcVoice('zh'); }
-    syncVoiceSel();
-    edgeVoiceSel.onchange = function(){
-      var o = edgeVoiceSel.selectedOptions[0];
-      if (o) ss('shuttle32-volc-voice-' + o.dataset.lang, o.value);
-    };
+    edgeVoiceSel.innerHTML = '';
+    var useProxy = !!volcProxy();
+    var zhG = document.createElement('optgroup');
+    var enG = document.createElement('optgroup');
+    if (useProxy){
+      zhG.label = '云端音色 · 中文'; enG.label = '云端音色 · English';
+      VOLC_VOICES.forEach(function(x){
+        var o = document.createElement('option');
+        o.value = x.v; o.textContent = x.lab; o.dataset.lang = x.lang;
+        (x.lang === 'en' ? enG : zhG).append(o);
+      });
+      edgeVoiceSel.append(zhG, enG);
+      edgeVoiceSel.value = volcVoice('zh');
+      edgeVoiceSel.onchange = function(){
+        var o = edgeVoiceSel.selectedOptions[0];
+        if (o) ss('shuttle32-volc-voice-' + o.dataset.lang, o.value);
+      };
+    } else {
+      zhG.label = '本机 · 中文'; enG.label = '本机 · English';
+      localVoiceList().forEach(function(v){
+        var o = document.createElement('option');
+        o.value = v.name; o.textContent = v.name;
+        var isEn = /^en/i.test(v.lang || '');
+        o.dataset.lang = isEn ? 'en' : 'zh';
+        (isEn ? enG : zhG).append(o);
+      });
+      edgeVoiceSel.append(zhG, enG);
+      var cur = localVoice('zh');
+      if (cur) edgeVoiceSel.value = cur.name;
+      edgeVoiceSel.onchange = function(){
+        var o = edgeVoiceSel.selectedOptions[0];
+        if (o) ss('shuttle32-local-voice-' + o.dataset.lang, o.value);
+      };
+    }
     if (edgeRateSel){
       edgeRateSel.value = String(volcSpeed() * 100 - 100);
       edgeRateSel.onchange = function(){ ss('shuttle32-edge-rate', edgeRateSel.value); };
     }
   }
   initEdgeSelects();
+  if ('speechSynthesis' in window){
+    window.speechSynthesis.onvoiceschanged = function(){ pickVoices(); initEdgeSelects(); };
+  }
   (function initVolcProxy(){
     var inp = $('#volcProxyIn'), msg = $('#volcMsg');
     if (!inp) return;
