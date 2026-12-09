@@ -2030,9 +2030,13 @@ body.big .sexbar button small{font-size:11px}
   function localVoiceList(){
     return ('speechSynthesis' in window) ? (window.speechSynthesis.getVoices() || []) : [];
   }
+  function isZhVoice(v){
+    return /zh|cmn|yue|中文|普通话/i.test(v.lang || '') || /中文|普通话|Chinese/i.test(v.name || '');
+  }
   function tidyLocalVoices(list){
     var seen = {}, out = [];
     (list || []).forEach(function(v){
+      if (!isZhVoice(v)) return;
       var base = (v.name || '').replace(/Microsoft/gi, '').replace(/Desktop/gi, '').replace(/\s+/g, '').toLowerCase();
       if (!base || seen[base]) return;
       seen[base] = true;
@@ -2152,15 +2156,14 @@ body.big .sexbar button small{font-size:11px}
         if (o) ssL('shuttle32-volc-voice-' + o.dataset.lang, o.value);
       };
     } else {
-      zhG.label = '本机 · 中文'; enG.label = '本机 · English';
+      zhG.label = '本机 · 中文';
       tidyLocalVoices(localVoiceList()).forEach(function(v){
         var o = document.createElement('option');
         o.value = v.name; o.textContent = voiceLabel(v);
-        var isEn = /^en/i.test(v.lang || '');
-        o.dataset.lang = isEn ? 'en' : 'zh';
-        (isEn ? enG : zhG).append(o);
+        o.dataset.lang = 'zh';
+        zhG.append(o);
       });
-      edgeVoiceSel.append(zhG, enG);
+      edgeVoiceSel.append(zhG);
       var cur = localVoice('zh');
       if (cur) edgeVoiceSel.value = cur.name;
       edgeVoiceSel.onchange = function(){
