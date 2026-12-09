@@ -724,8 +724,10 @@ button:active,.btn:active{filter:brightness(.97)}
 .spk:hover{background:rgba(255,255,255,.22)}
 .spk:active{transform:scale(.96)}
 .spk.on{background:#2E7D6B;color:#fff}
-/* 只读/观赛端：不显示播报按钮与停止按钮 */
-body.ro #p-queue th.spk-col,body.ro #p-queue td.spk-cell,body.ro #spkStop{display:none}
+.spk-sel{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#CFE3DB;font-size:11px;padding:4px 6px;border-radius:8px;font-family:inherit;letter-spacing:.2px;max-width:150px}
+.spk-sel option{background:#12352E;color:#CFE3DB}
+/* 只读/观赛端：不显示播报按钮、音色语速下拉与停止按钮 */
+body.ro #p-queue th.spk-col,body.ro #p-queue td.spk-cell,body.ro #spkStop,body.ro #edgeVoiceSel,body.ro #edgeRateSel{display:none}
 /* 导航吸顶跟随顶栏实际高度 */
 .nav{top:var(--navTop,76px)}
 
@@ -953,6 +955,13 @@ body.big .sexbar button small{font-size:11px}
   <div class="sec-h">
     <h2>待打场次</h2>
     <span class="hint" id="queueHint">按顺序往下打，打完一场自动划掉</span>
+    <select id="edgeVoiceSel" class="spk-sel" aria-label="播报音色"></select>
+    <select id="edgeRateSel" class="spk-sel" aria-label="播报语速">
+      <option value="-10">语速 慢</option>
+      <option value="0">语速 正常</option>
+      <option value="10">语速 快</option>
+      <option value="20">语速 很快</option>
+    </select>
     <button class="spk" id="spkStop" type="button" style="margin-left:auto">停止播报</button>
   </div>
   <div class="tw">
@@ -1184,6 +1193,17 @@ body.big .sexbar button small{font-size:11px}
       <button class="btn g" type="button" id="btnTokClear">清除令牌</button>
     </div>
     <div class="note" id="tokMsg">未开启：现在是手动「导出 data.json」再传到 GitHub 的方式。</div>
+  </div>
+
+  <div class="form deskonly" id="fVolc">
+    <h3>播报语音代理（可选）</h3>
+    <div class="sub">填火山语音合成的代理地址（Cloudflare Worker）。不填或代理不通时，播报自动退回本机语音，不影响使用。</div>
+    <input id="volcProxyIn" type="text" placeholder="https://xxxx.workers.dev" style="width:100%;box-sizing:border-box;padding:10px 12px;margin-top:10px;border-radius:10px;border:1px solid #CBD5D0;font-size:13px;background:#fff">
+    <div class="row">
+      <button class="btn p" type="button" id="btnVolcProxy">保存代理地址</button>
+      <button class="btn g" type="button" id="btnVolcProxyClear">清除</button>
+    </div>
+    <div class="note" id="volcMsg">未配置：当前用本机系统语音播报。</div>
   </div>
 
   <div class="form" id="fWhy">
@@ -1922,7 +1942,53 @@ body.big .sexbar button small{font-size:11px}
     toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 1900);
   }
 
-  /* ---------- 手动语音播报（Web Speech，点击才念，不自动连播） ---------- */
+  /* ---------- 手动语音播报（点击才念，不自动连播） ---------- */
+  /* ===== 火山引擎 TTS（经自有 Worker 代理；未配置代理或失败时自动回退本机语音） ===== */
+  var VOLC_VOICES = [
+    { v:'zh_male_commentate', lab:'磁性解说男声 · 男',  lang:'zh' },
+    { v:'zh_male_chunhou',    lab:'醇厚男声 · 男',    lang:'zh' },
+    { v:'zh_male_huoli',      lab:'活力男声 · 男',    lang:'zh' },
+    { v:'zh_female_qingxin',  lab:'清新女声 · 女',    lang:'zh' },
+    { v:'zh_female_tianmei',  lab:'甜美女声 · 女',    lang:'zh' },
+    { v:'en_male_cupid',      lab:'Cupid 美英男声',  lang:'en' }
+  ];
+  function volcProxy(){ return ls('shuttle32-volc-proxy', '').replace(/\/+$/, ''); }
+  function volcVoice(lang){
+    var saved = ls('shuttle32-volc-voice-' + (lang === 'en' ? 'en' : 'zh'), '');
+    var hit = VOLC_VOICES.find(function(x){ return x.v === saved; });
+    if (hit) return hit.v;
+    return lang === 'en' ? 'en_male_cupid' : 'zh_male_commentate';
+  }
+  function volcSpeed(){
+    var r = parseInt(ls('shuttle32-edge-rate', '0'), 10);
+    if (isNaN(r)) r = 0;
+    return Math.round((1 + r / 100) * 10) / 10;
+  }
+  function volcUuid(){
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(16) + Math.random().toString(16).slice(2, 10);
+  }
+  function volcSynthesize(text, speaker, speed){
+    var proxy = volcProxy();
+    if (!proxy) return Promise.reject(new Error('proxy not configured'));
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, 12000);
+    return fetch(proxy, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text, speaker: speaker, speed: speed }),
+      signal: ctrl.signal
+    }).then(function(r){
+      if (!r.ok) throw new Error('proxy ' + r.status);
+      return r.json();
+    }).then(function(j){
+      clearTimeout(timer);
+      if (!j || j.code !== 3000 || !j.audio) throw new Error('tts ' + (j && j.message || 'empty'));
+      var bin = Uint8Array.from(atob(j.audio), function(c){ return c.charCodeAt(0); });
+      return new Blob([bin], { type: 'audio/mpeg' });
+    });
+  }
+
   var zhVoice = null, enVoice = null;
   function pickVoices(){
     if (!('speechSynthesis' in window)) return;
@@ -1956,64 +2022,129 @@ body.big .sexbar button small{font-size:11px}
     return u;
   }
   var activeSpkBtn = null, spkGen = 0;
+  var spkQueue = [], spkBusy = false, spkAudio = null, spkObjectUrl = null;
   function clearSpkActive(){
     if (activeSpkBtn){ activeSpkBtn.classList.remove('on'); activeSpkBtn = null; }
   }
-  function queueSpeak(utts, btn){
-    window.speechSynthesis.cancel();
-    var gen = ++spkGen;
-    if (activeSpkBtn) activeSpkBtn.classList.remove('on');
-    activeSpkBtn = btn || null;
-    if (btn) btn.classList.add('on');
-    var left = utts.length;
-    utts.forEach(function(u){
-      var done = function(){
-        if (gen !== spkGen) return; /* 已被更新的播报取代，旧回调不再清高亮 */
-        left--;
-        if (left <= 0){
-          if (btn) btn.classList.remove('on');
-          if (activeSpkBtn === btn) activeSpkBtn = null;
-        }
-      };
-      u.onend = done;
-      u.onerror = done;
+  function stopSpkPlayback(){
+    try { if (spkAudio){ spkAudio.pause(); spkAudio.src = ''; } } catch(e){}
+    if (spkObjectUrl){ try { URL.revokeObjectURL(spkObjectUrl); } catch(e){} spkObjectUrl = null; }
+    spkAudio = null;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+  function fallbackSpeak(text, lang){
+    return new Promise(function(res){
+      if (!('speechSynthesis' in window)){ res(); return; }
+      var u = mkUtt(text, lang, lang === 'en-US' ? enVoice : zhVoice);
+      var done = function(){ res(); };
+      u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
     });
   }
+  function volcPlay(text, lang){
+    return volcSynthesize(text, volcVoice(lang === 'en' ? 'en' : 'zh'), volcSpeed()).then(function(blob){
+      return new Promise(function(res, rej){
+        if (spkObjectUrl){ try { URL.revokeObjectURL(spkObjectUrl); } catch(e){} }
+        spkObjectUrl = URL.createObjectURL(blob);
+        spkAudio = new Audio(spkObjectUrl);
+        spkAudio.onended = function(){ res(); };
+        spkAudio.onerror = function(){ rej(new Error('audio play error')); };
+        spkAudio.play().catch(function(e){ rej(e); });
+      });
+    });
+  }
+  function pumpSpeak(){
+    if (spkBusy) return;
+    var task = spkQueue.shift();
+    if (!task){ clearSpkActive(); return; }
+    spkBusy = true;
+    var gen = spkGen;
+    volcPlay(task.text, task.lang)
+      .catch(function(){ return fallbackSpeak(task.text, task.lang === 'en' ? 'en-US' : 'zh-CN'); })
+      .then(function(){ if (gen === spkGen){ spkBusy = false; pumpSpeak(); } })
+      .catch(function(){ if (gen === spkGen){ spkBusy = false; pumpSpeak(); } });
+  }
+  function enqueueSpeak(list, btn){
+    spkGen++;
+    stopSpkPlayback();
+    if (activeSpkBtn) activeSpkBtn.classList.remove('on');
+    activeSpkBtn = btn || null;
+    if (btn) btn.classList.add('on');
+    spkQueue = list.slice();
+    spkBusy = false;
+    pumpSpeak();
+  }
   function speakMatch(lab, a, b, btn){
-    if (!('speechSynthesis' in window)){ toast('当前浏览器不支持语音播报'); return; }
     var sa = nm(a), sb = nm(b);
     if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
-    queueSpeak([mkUtt((lab || '本轮') + '，' + sa + ' 对 ' + sb + '，请上场。', 'zh-CN', zhVoice)], btn);
+    enqueueSpeak([{ text:(lab || '本轮') + '，' + sa + ' 对 ' + sb + '，请上场。', lang:'zh' }], btn);
   }
   function speakMatchEN(lab, a, b, btn){
-    if (!('speechSynthesis' in window)){ toast('当前浏览器不支持语音播报'); return; }
     var sa = nm(a), sb = nm(b);
     if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
-    queueSpeak([mkUtt(enLab(lab) + ', ' + sa + ' versus ' + sb + ', please come to court.', 'en-US', enVoice)], btn);
+    enqueueSpeak([{ text:enLab(lab) + ', ' + sa + ' versus ' + sb + ', please come to court.', lang:'en' }], btn);
   }
   /* 中英交替连播 3 轮：中、英、中、英、中、英 */
   function speakMatchRepeat(lab, a, b, btn){
-    if (!('speechSynthesis' in window)){ toast('当前浏览器不支持语音播报'); return; }
     var sa = nm(a), sb = nm(b);
     if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
     var zhText = (lab || '本轮') + '，' + sa + ' 对 ' + sb + '，请上场。';
     var enText = enLab(lab) + ', ' + sa + ' versus ' + sb + ', please come to court.';
-    var utts = [];
+    var list = [];
     for (var i = 0; i < 3; i++){
-      utts.push(mkUtt(zhText, 'zh-CN', zhVoice));
-      utts.push(mkUtt(enText, 'en-US', enVoice));
+      list.push({ text:zhText, lang:'zh' });
+      list.push({ text:enText, lang:'en' });
     }
-    queueSpeak(utts, btn);
+    enqueueSpeak(list, btn);
   }
   function stopSpeak(){
     spkGen++;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    spkQueue = []; spkBusy = false;
+    stopSpkPlayback();
     clearSpkActive();
     toast('已停止播报');
   }
   var spkStopBtn = $('#spkStop');
   if (spkStopBtn) spkStopBtn.onclick = stopSpeak;
+  /* 音色 / 语速下拉 */
+  var edgeVoiceSel = $('#edgeVoiceSel'), edgeRateSel = $('#edgeRateSel');
+  function initEdgeSelects(){
+    if (!edgeVoiceSel) return;
+    var zhG = document.createElement('optgroup'); zhG.label = '中文音色';
+    var enG = document.createElement('optgroup'); enG.label = 'English voices';
+    VOLC_VOICES.forEach(function(x){
+      var o = document.createElement('option');
+      o.value = x.v; o.textContent = x.lab; o.dataset.lang = x.lang;
+      (x.lang === 'en' ? enG : zhG).append(o);
+    });
+    edgeVoiceSel.append(zhG, enG);
+    function syncVoiceSel(){ edgeVoiceSel.value = volcVoice('zh'); }
+    syncVoiceSel();
+    edgeVoiceSel.onchange = function(){
+      var o = edgeVoiceSel.selectedOptions[0];
+      if (o) ss('shuttle32-volc-voice-' + o.dataset.lang, o.value);
+    };
+    if (edgeRateSel){
+      edgeRateSel.value = String(volcSpeed() * 100 - 100);
+      edgeRateSel.onchange = function(){ ss('shuttle32-edge-rate', edgeRateSel.value); };
+    }
+  }
+  initEdgeSelects();
+  (function initVolcProxy(){
+    var inp = $('#volcProxyIn'), msg = $('#volcMsg');
+    if (!inp) return;
+    inp.value = volcProxy();
+    function refresh(){ msg.textContent = volcProxy() ? '已配置语音代理：' + volcProxy() : '未配置：当前用本机系统语音播报。'; }
+    refresh();
+    var save = $('#btnVolcProxy');
+    if (save) save.onclick = function(){
+      var v = (inp.value || '').trim().replace(/\/+$/, '');
+      ss('shuttle32-volc-proxy', v);
+      refresh(); toast('代理地址已保存');
+    };
+    var clr = $('#btnVolcProxyClear');
+    if (clr) clr.onclick = function(){ ss('shuttle32-volc-proxy', ''); inp.value = ''; refresh(); toast('已清除语音代理'); };
+  })();
 
   function hhmm(ts){
     if (!ts) return '—';
