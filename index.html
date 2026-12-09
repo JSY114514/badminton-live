@@ -955,7 +955,7 @@ body.big .sexbar button small{font-size:11px}
         <th style="width:110px">阶段</th>
         <th>对阵</th>
         <th style="width:96px">局制</th>
-        <th style="width:64px">播报</th>
+        <th style="width:96px">播报</th>
       </tr></thead>
       <tbody id="queueBox"></tbody>
     </table>
@@ -1916,29 +1916,50 @@ body.big .sexbar button small{font-size:11px}
   }
 
   /* ---------- 手动语音播报（Web Speech，点击才念，不自动连播） ---------- */
-  var zhVoice = null;
-  function pickZhVoice(){
+  var zhVoice = null, enVoice = null;
+  function pickVoices(){
     if (!('speechSynthesis' in window)) return;
     var vs = window.speechSynthesis.getVoices() || [];
-    zhVoice = null;
+    zhVoice = null; enVoice = null;
     for (var i = 0; i < vs.length; i++){
-      if (/zh|cmn|yue|中文|普通话/i.test(vs[i].lang) || /中文|普通话|Chinese/i.test(vs[i].name)){ zhVoice = vs[i]; break; }
+      if (!zhVoice && (/zh|cmn|yue|中文|普通话/i.test(vs[i].lang) || /中文|普通话|Chinese/i.test(vs[i].name))) zhVoice = vs[i];
+      if (!enVoice && (/^en/i.test(vs[i].lang) || /English/i.test(vs[i].name))) enVoice = vs[i];
     }
   }
   if ('speechSynthesis' in window){
-    pickZhVoice();
-    window.speechSynthesis.onvoiceschanged = pickZhVoice;
+    pickVoices();
+    window.speechSynthesis.onvoiceschanged = pickVoices;
+  }
+  function enLab(lab){
+    if (!lab) return 'Match';
+    var g = /([A-H])\s*组/.exec(lab);
+    if (g) return 'Group ' + g[1];
+    if (lab.indexOf('半决赛') >= 0) return 'Semifinal';
+    if (lab.indexOf('决赛') >= 0 && lab.indexOf('季军') >= 0) return 'Bronze medal match';
+    if (lab.indexOf('决赛') >= 0) return 'Final';
+    if (lab.indexOf('8 强') >= 0 || lab.indexOf('8强') >= 0) return 'Quarterfinal';
+    if (lab.indexOf('16 强') >= 0 || lab.indexOf('16强') >= 0) return 'Round of 16';
+    if (lab.indexOf('过渡轮') >= 0) return 'Preliminary round';
+    return 'Match';
+  }
+  function speakNow(text, lang, voice){
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 1.0; u.pitch = 1.0; u.volume = 1;
+    if (voice) u.voice = voice;
+    window.speechSynthesis.speak(u);
   }
   function speakMatch(lab, a, b){
     if (!('speechSynthesis' in window)){ toast('当前浏览器不支持语音播报'); return; }
     var sa = nm(a), sb = nm(b);
     if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
-    window.speechSynthesis.cancel();
-    var text = (lab || '本轮') + '，' + sa + ' 对 ' + sb + '，请上场。';
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'zh-CN'; u.rate = 1.0; u.pitch = 1.0; u.volume = 1;
-    if (zhVoice) u.voice = zhVoice;
-    window.speechSynthesis.speak(u);
+    speakNow((lab || '本轮') + '，' + sa + ' 对 ' + sb + '，请上场。', 'zh-CN', zhVoice);
+  }
+  function speakMatchEN(lab, a, b){
+    if (!('speechSynthesis' in window)){ toast('当前浏览器不支持语音播报'); return; }
+    var sa = nm(a), sb = nm(b);
+    if (!sa || !sb){ toast('选手信息不全，无法播报'); return; }
+    speakNow(enLab(lab) + ', ' + sa + ' versus ' + sb + ', please come to court.', 'en-US', enVoice);
   }
 
   function hhmm(ts){
@@ -2568,10 +2589,16 @@ body.big .sexbar button small{font-size:11px}
       tr.append(vs);
       tr.append(el('td','', r.bo));
       var tdSpk = el('td','');
+      tdSpk.style.cssText = 'white-space:nowrap';
       var btn = el('button','spk','播报');
       btn.type = 'button';
       btn.onclick = function(){ speakMatch(r.lab, r.a, r.b); };
-      tdSpk.append(btn);
+      var btnEn = el('button','spk','EN');
+      btnEn.type = 'button';
+      btnEn.title = 'English announcement';
+      btnEn.style.marginLeft = '6px';
+      btnEn.onclick = function(){ speakMatchEN(r.lab, r.a, r.b); };
+      tdSpk.append(btn, btnEn);
       tr.append(tdSpk);
       body.append(tr);
     });
