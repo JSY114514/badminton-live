@@ -949,7 +949,7 @@ body.big .sexbar button small{font-size:11px}
     <span class="hint" id="bracketHint">首轮一局21分，此后三局两胜 ｜ 小组第1与别组第2交叉，同组回避</span>
   </div>
   <div class="bracket" id="bracketBox"></div>
-  <p class="note ond" style="margin-top:12px">落位规则：淘汰赛按种子交叉落位（1 对末位、同组回避）。11 人及以下小组前 2 进 4 强；12—16 人小组前 2 直接进 8 强；17 人以上小组出线人数多于 8，先打一轮过渡赛（小组第 1 轮空）缩到 8 强。胜者自动进入下一轮，无需手动改表。</p>
+  <p class="note ond" style="margin-top:12px">落位规则：过渡轮（16 进 8）按种子交叉落位（1 对末位、同组回避）；8 强起相邻衔接，上半区、下半区各决出一名决赛选手。11 人及以下小组前 2 进 4 强；12—16 人小组前 2 直接进 8 强；17 人以上小组出线人数多于 8，先打一轮过渡赛（小组第 1 轮空）缩到 8 强。胜者自动进入下一轮，无需手动改表。</p>
 </section>
 
 <!-- ===== 视图：待打场次 ===== -->
@@ -1299,17 +1299,6 @@ body.big .sexbar button small{font-size:11px}
     }
     return out;
   }
-  /* 标准淘汰赛落位：1-8、4-5、2-7、3-6 … */
-  function seedOrder(n){
-    var arr = [1];
-    for (var size=2; size<=n; size*=2){
-      var next = [];
-      for (var i=0;i<arr.length;i++){ next.push(arr[i]); next.push(size+1-arr[i]); }
-      arr = next;
-    }
-    return arr;
-  }
-
   /* ---------- 构建赛程 ---------- */
   function buildPlan(st){
     var roster = rosterOf(st), n = roster.length;
@@ -1361,7 +1350,8 @@ body.big .sexbar button small{font-size:11px}
       slot[sn] = preWin[sn] ? {type:'win', v:preWin[sn]} : {type:'seed', v:sn};
     }
     var rounds = Math.round(Math.log(Q) / Math.log(2));
-    var order = seedOrder(Q);
+    var order = [];
+    for (var s = 1; s <= Q; s++) order.push(s);
     var prev = null;
     for (var rd=0; rd<rounds; rd++){
       var cnt = Q / Math.pow(2, rd+1);
@@ -2666,8 +2656,8 @@ body.big .sexbar button small{font-size:11px}
         var first = hasPre ? ('先打过渡轮（' + T.PLAN.q + ' 人进 8）一局21分，8 强起一局21分、半决赛起三局两胜 ｜ ')
           : hasQF ? '首轮（8强赛）一局21分，此后三局两胜 ｜ ' : '首轮即半决赛，三局两胜 ｜ ';
         bh.textContent = first + (tp > 2 ? '小组前 3 出线，小组第 1 轮空'
-          : tp > 1 ? '小组前 2 交叉，同组回避'
-          : (gN + ' 个小组第 1 交叉，同组回避'));
+          : hasPre ? '过渡轮交叉落位，8 强起相邻衔接'
+          : '半决赛相邻衔接，同组回避');
       }
     }
     box.style.display = state.roster.length ? '' : 'block';
